@@ -102,7 +102,7 @@ app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 
 // ===== CARTAS — acceso con clave (solo se guarda el hash, nunca la clave) =====
-const CARTAS_CLAVE_HASH = '821d0aee86a94169c4862faf0fccc6293026869ba8bf529c4d2f688df2f31092';
+const CARTAS_CLAVE_HASH = '0c86484461b6c4e8b86b115304abff2265ba28ffaf96a97dc5c21fc73ae31c19';
 const hashClave = c => crypto.createHash('sha256').update(String(c)).digest('hex');
 
 function tieneAcceso(req) {
