@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Acciogen® — Prototipo CLM</title>
 <style>
-  :root { --verde: #a4c61a; --petroleo: #1c5d63; }
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; background: #0f1b1c; overflow: hidden; font-family: system-ui, sans-serif; }
   body { display: flex; align-items: center; justify-content: center; }
@@ -15,185 +14,195 @@
     position: relative;
     width: min(100vw, calc(100vh * 4 / 3));
     aspect-ratio: 4 / 3;
-    background: #e5e5e5;
+    background: #eef3ef;
     overflow: hidden;
     user-select: none;
   }
-  .screen {
-    position: absolute; inset: 0;
-    opacity: 0; pointer-events: none;
-    transition: opacity .28s ease;
-  }
-  .screen.active { opacity: 1; pointer-events: auto; z-index: 1; }
-  .screen > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .layer { position: absolute; inset: 0; }
+  .layer > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 
-  /* Zonas táctiles */
-  .hs { position: absolute; cursor: pointer; border-radius: 999px; }
+  /* Pantallas principales: fundido entre ellas */
+  .page { opacity: 0; pointer-events: none; transition: opacity .28s ease; }
+  .page.active { opacity: 1; pointer-events: auto; z-index: 1; }
+
+  /* Overlays (popups) sobre la pantalla actual, con fondo atenuado */
+  .overlay { z-index: 10; opacity: 0; transition: opacity .22s ease; }
+  .overlay.in { opacity: 1; }
+  .overlay .dim { position: absolute; inset: 0; background: rgba(0, 0, 0, .4); }
+
+  /* Zonas táctiles (coordenadas del Figma, en px sobre 1440 x 1080) */
+  .hs { position: absolute; cursor: pointer; border-radius: 14px; }
   .hs:active { background: rgba(164, 198, 26, .25); }
   body.debug .hs { outline: 2px dashed #ff2d6f; background: rgba(255, 45, 111, .12); }
   body.debug .hs::after {
     content: attr(data-to); position: absolute; left: 2px; top: 2px;
     font: 700 11px/1 monospace; color: #fff; background: #ff2d6f; padding: 2px 4px; border-radius: 3px;
   }
-  .hs.card { border-radius: 24px; }
 
-  /* Hoja de referencias (botón NNT) */
+  /* Referencias y abreviaturas (variante abierta del botón NNT) */
   .sheet {
-    position: absolute; left: 22%; width: 74%; bottom: 3%;
-    background: #fff; border-radius: 28px; padding: 14px;
+    position: absolute; left: calc(314 / 1440 * 100%); width: calc(875 / 1440 * 100%); bottom: calc(8 / 1080 * 100%);
+    background: #fff; border-radius: 22px; padding: 8px;
     box-shadow: 0 10px 40px rgba(0,0,0,.28);
-    transform: translateY(110%); transition: transform .3s ease; z-index: 5;
+    opacity: 0; transform: translateY(14px); pointer-events: none;
+    transition: opacity .22s ease, transform .22s ease; z-index: 5;
   }
-  .sheet.open { transform: none; }
+  .sheet.open { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
   .sheet img { width: 100%; display: block; }
 
-  .hint {
-    position: fixed; right: 12px; bottom: 10px; color: #ffffff80; font-size: 12px; z-index: 20;
-  }
+  .hint { position: fixed; right: 12px; bottom: 10px; color: #ffffff80; font-size: 12px; z-index: 20; }
 </style>
 </head>
 <body>
 <div class="stage" id="stage"></div>
-<div class="hint">← → navegar · Esc cerrar · H ver zonas</div>
+<div class="hint">← → navegar · Esc cerrar popup · H ver zonas</div>
 
 <script>
 /* ============================================================
    Prototipo CLM — Acciogen®
-   Cada pantalla = imagen 1440x1080 + zonas táctiles.
-   Las coordenadas de las zonas están en el espacio original
-   de 2000 x 1500 del PDF: [x1, y1, x2, y2, destino]
+   Reproduce el cableado del prototipo de Figma (archivo AV, 1440 x 1080).
+   Los IDs son los de los frames de Figma ("391:3" -> "391-3").
+   Zonas: [x, y, ancho, alto, acción] en px del frame original.
+     acción  "p:ID"  ir a pantalla      "o:ID"  abrir overlay
+             "x"     cerrar overlay     "t"     abrir/cerrar referencias
    ============================================================ */
 
-// Orden lineal de las pantallas principales (para los botones ‹ ›)
-const FLOW = [1, 2, 3, 6, 11, 14, 15, 17, 18, 19, 20, 21];
+// Orden lineal de las pantallas (teclado / deslizar)
+const FLOW = ['470:699', '391:3', '398:501', '421:98', '436:1108', '448:1547',
+              '449:1904', '453:2422', '454:2744', '455:3028', '498:1760', '499:1891'];
 
-// Menú superior (presente en las pantallas principales)
+// Menú superior + logo (igual en todas las pantallas con menú)
 const NAV = [
-  [415, 55, 677, 118, 2],     // Generalidades
-  [690, 55, 1047, 118, 6],    // Perfiles de pacientes
-  [1060, 55, 1266, 118, 11],  // Acciogen®
-  [1280, 55, 1448, 118, 14],  // Eficacia
-  [1462, 55, 1667, 118, 18],  // Seguridad
-  [1680, 55, 1928, 118, 19],  // Conclusiones
+  [110, 33, 179, 58, 'p:470:699'],    // Logo -> Inicio
+  [298, 38, 190, 47, 'p:391:3'],      // Generalidades
+  [497, 38, 257, 47, 'p:421:98'],     // Perfiles de pacientes
+  [763, 38, 149, 47, 'p:436:1108'],   // Acciogen®
+  [921, 38, 122, 47, 'p:448:1547'],   // Eficacia
+  [1052, 38, 149, 47, 'p:454:2744'],  // Seguridad
+  [1210, 38, 179, 47, 'p:455:3028'],  // Conclusiones
 ];
-const PREV = [140, 1370, 230, 1445];
-const NEXT = [248, 1370, 338, 1445];
+const PREV = (to) => [101, 986, 65, 56, 'p:' + to];
+const NEXT = (to) => [179, 986, 65, 56, 'p:' + to];
 
-// Pantallas: id -> { zonas propias, nav?, arrows?, modal? }
-const SCREENS = {
-  1:  { nav: true, hs: [[167, 488, 637, 612, 2]] },                          // Inicio
-  2:  { nav: true, arrows: true },                                           // Generalidades: mecanismo
-  3:  { nav: true, arrows: true, hs: [                                       // ¿Por qué tratar…?
-        [620, 1075, 1020, 1152, 4],                                          //   …la fiebre
-        [1070, 1075, 1465, 1152, 5] ] },                                     //   …el dolor
-  4:  { modal: 3, hs: [[1567, 315, 1657, 390, 3]] },                         // Popup fiebre
-  5:  { modal: 3, hs: [[1567, 315, 1657, 390, 3]] },                         // Popup dolor
-  6:  { nav: true, arrows: true, hs: [                                       // Perfiles
-        [470, 285, 1615, 547, 7, 'card'],                                    //   Rebeca
-        [470, 635, 1615, 855, 8, 'card'],                                    //   Mateo
-        [470, 950, 1615, 1213, 9, 'card'] ] },                               //   Carlos
-  7:  { modal: 6, hs: [[1800, 180, 1890, 258, 6], [1625, 1143, 1752, 1275, 10]] }, // Rebeca -> suspensión
-  8:  { modal: 6, hs: [[1800, 118, 1890, 195, 6]] },                         // Mateo
-  9:  { modal: 6, hs: [[1800, 180, 1890, 258, 6]] },                         // Carlos
-  10: { modal: 7, hs: [[1800, 180, 1890, 258, 7]] },                         // Suspensión (ficha)
-  11: { nav: true, arrows: true, hs: [                                       // Acciogen®
-        [520, 1173, 808, 1257, 12],                                          //   Ver dosis suspensión
-        [1365, 1185, 1652, 1268, 13] ] },                                    //   Ver dosis tabletas
-  12: { modal: 11, hs: [[1700, 315, 1788, 390, 11]] },                       // Dosis niños
-  13: { modal: 11, hs: [[1553, 375, 1642, 450, 11]] },                       // Dosis adultos
-  14: { nav: true, arrows: true },                                           // Eficacia: pediatría
-  15: { nav: true, arrows: true, sheet: [967, 1277, 1118, 1352] },           // Eficacia: NNT (+ referencias)
-  17: { nav: true, arrows: true },                                           // Eficacia: IRA
-  18: { nav: true, arrows: true },                                           // Seguridad
-  19: { nav: true, arrows: true },                                           // Conclusiones
-  20: { nav: true, arrows: true },                                           // Referencias
-  21: { nav: true, arrows: true },                                           // Cierre
+const PAGES = {
+  '470:699': { nav: true, hs: [[120, 351, 339, 90, 'p:391:3']] },                          // Inicio ("Iniciar")
+  '391:3':   { nav: true, hs: [PREV('470:699'), NEXT('398:501')] },                        // Mecanismo
+  '398:501': { nav: true, hs: [PREV('391:3'), NEXT('421:98'),                              // ¿Por qué tratar…?
+               [446, 774, 290, 56, 'o:403:638'], [770, 774, 285, 56, 'o:421:2']] },        //   fiebre / dolor
+  '421:98':  { nav: true, hs: [PREV('398:501'), NEXT('436:1108'),                          // Perfiles de pacientes
+               [1069, 252, 92, 96, 'o:426:451'],                                           //   Rebeca
+               [1069, 488, 92, 96, 'o:436:682'],                                           //   Mateo
+               [1069, 732, 92, 96, 'o:436:748']] },                                        //   Carlos
+  '436:1108': { nav: true, hs: [PREV('421:98'), NEXT('448:1547'),                          // Acciogen®
+               [375, 845, 208, 60, 'o:436:1310'],                                          //   Ver dosis (suspensión)
+               [982, 853, 208, 60, 'o:440:1477']] },                                       //   Ver dosis (tabletas)
+  '448:1547': { nav: true, hs: [PREV('436:1108'), NEXT('449:1904')] },                     // Eficacia: pediatría
+  '449:1904': { nav: true, sheet: true, hs: [PREV('448:1547'), NEXT('453:2422'),           // Eficacia: NNT
+               [696, 919, 110, 55, 't']] },                                                //   botón NNT
+  '453:2422': { nav: true, hs: [PREV('449:1904'), NEXT('454:2744')] },                     // Eficacia: IRA
+  '454:2744': { nav: true, hs: [PREV('453:2422'), NEXT('455:3028')] },                     // Seguridad
+  '455:3028': { nav: true, hs: [PREV('454:2744'), NEXT('498:1760'),                        // Conclusiones
+               [319, 888, 198, 60, 'o:436:1310'],                                          //   Suspensión
+               [974, 852, 170, 60, 'o:440:1477']] },                                       //   Tabletas
+  '498:1760': { nav: true, hs: [PREV('455:3028'), NEXT('499:1891')] },                     // Referencias
+  '499:1891': { nav: true, hs: [PREV('498:1760')] },                                       // Cierre
+};
+
+const OVERLAYS = {
+  '403:638':  { hs: [[1128, 226, 65, 56, 'x']] },                                          // ¿Por qué tratar la fiebre?
+  '421:2':    { hs: [[1128, 226, 65, 56, 'x']] },                                          // ¿Por qué tratar el dolor?
+  '426:451':  { hs: [[1296, 129, 65, 56, 'x'], [1170, 823, 92, 96, 'o:436:814']] },        // Paciente: Rebeca (-> ficha suspensión)
+  '436:682':  { hs: [[1296, 85, 65, 56, 'x']] },                                           // Paciente: Mateo
+  '436:748':  { hs: [[1296, 129, 65, 56, 'x']] },                                          // Paciente: Carlos
+  '436:814':  { hs: [[1296, 129, 65, 56, 'x'],                                             // Ficha Acciogen® suspensión
+               [406, 807, 646, 97, 'o:436:1310'], [744, 746, 292, 69, 'o:436:1310']] },    //   sabor -> dosis niños
+  '436:1310': { hs: [[1223, 226, 65, 56, 'x']] },                                          // Dosis: niños > 2 años
+  '440:1477': { hs: [[1118, 269, 65, 56, 'x']] },                                          // Dosis: adultos y niños > 12 años
 };
 
 const stage = document.getElementById('stage');
-const pct = (v, total) => (v / total * 100).toFixed(3) + '%';
-const pad = n => String(n).padStart(2, '0');
-const history = [];
+const file = id => id.replace(':', '-');
+const px = (v, total) => (v / total * 100).toFixed(3) + '%';
 
-function addHs(parent, [x1, y1, x2, y2, to, cls], extra = {}) {
+function addHs(parent, [x, y, w, h, act]) {
   const el = document.createElement('div');
-  el.className = 'hs' + (cls ? ' ' + cls : '');
-  el.style.left = pct(x1, 2000);
-  el.style.top = pct(y1, 1500);
-  el.style.width = pct(x2 - x1, 2000);
-  el.style.height = pct(y2 - y1, 1500);
-  el.dataset.to = extra.label || to;
-  el.addEventListener('click', e => { e.stopPropagation(); (extra.onClick || (() => go(to)))(); });
+  el.className = 'hs';
+  el.style.left = px(x, 1440); el.style.top = px(y, 1080);
+  el.style.width = px(w, 1440); el.style.height = px(h, 1080);
+  el.dataset.to = act;
+  el.addEventListener('click', e => { e.stopPropagation(); run(act); });
   parent.appendChild(el);
-  return el;
 }
 
-// Construir pantallas
-Object.entries(SCREENS).forEach(([id, cfg]) => {
-  id = +id;
+// Pantallas
+Object.entries(PAGES).forEach(([id, cfg]) => {
   const s = document.createElement('section');
-  s.className = 'screen';
-  s.id = 's' + id;
-  const img = document.createElement('img');
-  img.className = 'bg';
-  img.src = `assets/s-${pad(id)}.jpg`;
-  img.alt = '';
-  img.draggable = false;
-  s.appendChild(img);
-
-  if (cfg.nav) NAV.forEach(n => addHs(s, n));
-  (cfg.hs || []).forEach(h => addHs(s, h));
-
-  if (cfg.arrows) {
-    const i = FLOW.indexOf(id);
-    if (i > 0) addHs(s, [...PREV, FLOW[i - 1]], { label: '‹' });
-    if (i < FLOW.length - 1) addHs(s, [...NEXT, FLOW[i + 1]], { label: '›' });
-  }
-
+  s.className = 'layer page'; s.id = 'p' + file(id);
+  s.innerHTML = `<img src="assets/${file(id)}.jpg" alt="" draggable="false" />`;
+  if (cfg.nav) NAV.forEach(h => addHs(s, h));
+  cfg.hs.forEach(h => addHs(s, h));
   if (cfg.sheet) {
-    const sheet = document.createElement('div');
-    sheet.className = 'sheet';
-    sheet.innerHTML = '<img src="assets/refs-16.png" alt="Referencias y abreviaturas" />';
-    sheet.addEventListener('click', () => sheet.classList.remove('open'));
-    s.appendChild(sheet);
-    addHs(s, [...cfg.sheet, 0], { label: 'NNT', onClick: () => sheet.classList.toggle('open') });
+    const sh = document.createElement('div');
+    sh.className = 'sheet'; sh.id = 'sheet';
+    sh.innerHTML = '<img src="assets/refs.webp" alt="Referencias y abreviaturas" />';
+    sh.addEventListener('click', () => sh.classList.remove('open'));
+    s.appendChild(sh);
   }
   stage.appendChild(s);
 });
 
-let current = null;
-function show(id) {
-  if (!SCREENS[id]) return;
-  document.querySelectorAll('.screen.active').forEach(el => {
+// Overlays (se crean al abrirlos; se apilan como en Figma)
+const stack = [];
+let currentPage = null;
+
+function openOverlay(id) {
+  if (!OVERLAYS[id] || stack.some(o => o.id === id)) return;
+  const el = document.createElement('div');
+  el.className = 'layer overlay';
+  el.innerHTML = `<div class="dim"></div><img src="assets/${file(id)}.webp" alt="" draggable="false" />`;
+  OVERLAYS[id].hs.forEach(h => addHs(el, h));
+  stage.appendChild(el);
+  stack.push({ id, el });
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+}
+function closeOverlay() {
+  const top = stack.pop();
+  if (!top) return;
+  top.el.classList.remove('in');
+  setTimeout(() => top.el.remove(), 230);
+}
+function clearOverlays() { while (stack.length) closeOverlay(); }
+
+function showPage(id) {
+  if (!PAGES[id]) return;
+  clearOverlays();
+  document.querySelectorAll('.page.active').forEach(el => {
     el.classList.remove('active');
     el.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open'));
   });
-  document.getElementById('s' + id).classList.add('active');
-  current = id;
-}
-function go(id) {
-  if (id === current) return;
-  history.push(current);
-  show(id);
-  location.hash = id;
-}
-function close() {
-  const m = SCREENS[current] && SCREENS[current].modal;
-  if (m) go(m);
-}
-function step(d) {
-  const i = FLOW.indexOf(current);
-  if (i >= 0 && FLOW[i + d]) go(FLOW[i + d]);
+  document.getElementById('p' + file(id)).classList.add('active');
+  currentPage = id;
+  if (location.hash !== '#' + file(id)) history.replaceState(null, '', '#' + file(id));
 }
 
-// Teclado
+function run(act) {
+  if (act === 'x') closeOverlay();
+  else if (act === 't') document.getElementById('sheet').classList.toggle('open');
+  else if (act.startsWith('p:')) showPage(act.slice(2));
+  else if (act.startsWith('o:')) openOverlay(act.slice(2));
+}
+function step(d) {
+  if (stack.length) return;
+  const i = FLOW.indexOf(currentPage);
+  if (i >= 0 && FLOW[i + d]) showPage(FLOW[i + d]);
+}
+
 addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') step(1);
   else if (e.key === 'ArrowLeft') step(-1);
-  else if (e.key === 'Escape') close();
+  else if (e.key === 'Escape') closeOverlay();
   else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('debug');
 });
-// Swipe
 let x0 = null;
 stage.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
 stage.addEventListener('touchend', e => {
@@ -202,9 +211,9 @@ stage.addEventListener('touchend', e => {
   if (Math.abs(dx) > 70) step(dx < 0 ? 1 : -1);
   x0 = null;
 });
-addEventListener('hashchange', () => { const id = +location.hash.slice(1); if (id && id !== current) show(id); });
 
-show(+location.hash.slice(1) || 1);
+const start = location.hash.slice(1).replace('-', ':');
+showPage(PAGES[start] ? start : '470:699');
 </script>
 </body>
 </html>
