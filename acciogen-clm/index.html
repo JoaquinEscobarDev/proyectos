@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Acciogen® — Prototipo CLM</title>
+<style>
+  :root { --verde: #a4c61a; --petroleo: #1c5d63; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: #0f1b1c; overflow: hidden; font-family: system-ui, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; }
+
+  /* Lienzo 4:3 (1440 x 1080) que se ajusta a cualquier pantalla */
+  .stage {
+    position: relative;
+    width: min(100vw, calc(100vh * 4 / 3));
+    aspect-ratio: 4 / 3;
+    background: #e5e5e5;
+    overflow: hidden;
+    user-select: none;
+  }
+  .screen {
+    position: absolute; inset: 0;
+    opacity: 0; pointer-events: none;
+    transition: opacity .28s ease;
+  }
+  .screen.active { opacity: 1; pointer-events: auto; z-index: 1; }
+  .screen > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Zonas táctiles */
+  .hs { position: absolute; cursor: pointer; border-radius: 999px; }
+  .hs:active { background: rgba(164, 198, 26, .25); }
+  body.debug .hs { outline: 2px dashed #ff2d6f; background: rgba(255, 45, 111, .12); }
+  body.debug .hs::after {
+    content: attr(data-to); position: absolute; left: 2px; top: 2px;
+    font: 700 11px/1 monospace; color: #fff; background: #ff2d6f; padding: 2px 4px; border-radius: 3px;
+  }
+  .hs.card { border-radius: 24px; }
+
+  /* Hoja de referencias (botón NNT) */
+  .sheet {
+    position: absolute; left: 22%; width: 74%; bottom: 3%;
+    background: #fff; border-radius: 28px; padding: 14px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.28);
+    transform: translateY(110%); transition: transform .3s ease; z-index: 5;
+  }
+  .sheet.open { transform: none; }
+  .sheet img { width: 100%; display: block; }
+
+  .hint {
+    position: fixed; right: 12px; bottom: 10px; color: #ffffff80; font-size: 12px; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"></div>
+<div class="hint">← → navegar · Esc cerrar · H ver zonas</div>
+
+<script>
+/* ============================================================
+   Prototipo CLM — Acciogen®
+   Cada pantalla = imagen 1440x1080 + zonas táctiles.
+   Las coordenadas de las zonas están en el espacio original
+   de 2000 x 1500 del PDF: [x1, y1, x2, y2, destino]
+   ============================================================ */
+
+// Orden lineal de las pantallas principales (para los botones ‹ ›)
+const FLOW = [1, 2, 3, 6, 11, 14, 15, 17, 18, 19, 20, 21];
+
+// Menú superior (presente en las pantallas principales)
+const NAV = [
+  [415, 55, 677, 118, 2],     // Generalidades
+  [690, 55, 1047, 118, 6],    // Perfiles de pacientes
+  [1060, 55, 1266, 118, 11],  // Acciogen®
+  [1280, 55, 1448, 118, 14],  // Eficacia
+  [1462, 55, 1667, 118, 18],  // Seguridad
+  [1680, 55, 1928, 118, 19],  // Conclusiones
+];
+const PREV = [140, 1370, 230, 1445];
+const NEXT = [248, 1370, 338, 1445];
+
+// Pantallas: id -> { zonas propias, nav?, arrows?, modal? }
+const SCREENS = {
+  1:  { nav: true, hs: [[167, 488, 637, 612, 2]] },                          // Inicio
+  2:  { nav: true, arrows: true },                                           // Generalidades: mecanismo
+  3:  { nav: true, arrows: true, hs: [                                       // ¿Por qué tratar…?
+        [620, 1075, 1020, 1152, 4],                                          //   …la fiebre
+        [1070, 1075, 1465, 1152, 5] ] },                                     //   …el dolor
+  4:  { modal: 3, hs: [[1567, 315, 1657, 390, 3]] },                         // Popup fiebre
+  5:  { modal: 3, hs: [[1567, 315, 1657, 390, 3]] },                         // Popup dolor
+  6:  { nav: true, arrows: true, hs: [                                       // Perfiles
+        [470, 285, 1615, 547, 7, 'card'],                                    //   Rebeca
+        [470, 635, 1615, 855, 8, 'card'],                                    //   Mateo
+        [470, 950, 1615, 1213, 9, 'card'] ] },                               //   Carlos
+  7:  { modal: 6, hs: [[1800, 180, 1890, 258, 6], [1625, 1143, 1752, 1275, 10]] }, // Rebeca -> suspensión
+  8:  { modal: 6, hs: [[1800, 118, 1890, 195, 6]] },                         // Mateo
+  9:  { modal: 6, hs: [[1800, 180, 1890, 258, 6]] },                         // Carlos
+  10: { modal: 7, hs: [[1800, 180, 1890, 258, 7]] },                         // Suspensión (ficha)
+  11: { nav: true, arrows: true, hs: [                                       // Acciogen®
+        [520, 1173, 808, 1257, 12],                                          //   Ver dosis suspensión
+        [1365, 1185, 1652, 1268, 13] ] },                                    //   Ver dosis tabletas
+  12: { modal: 11, hs: [[1700, 315, 1788, 390, 11]] },                       // Dosis niños
+  13: { modal: 11, hs: [[1553, 375, 1642, 450, 11]] },                       // Dosis adultos
+  14: { nav: true, arrows: true },                                           // Eficacia: pediatría
+  15: { nav: true, arrows: true, sheet: [967, 1277, 1118, 1352] },           // Eficacia: NNT (+ referencias)
+  17: { nav: true, arrows: true },                                           // Eficacia: IRA
+  18: { nav: true, arrows: true },                                           // Seguridad
+  19: { nav: true, arrows: true },                                           // Conclusiones
+  20: { nav: true, arrows: true },                                           // Referencias
+  21: { nav: true, arrows: true },                                           // Cierre
+};
+
+const stage = document.getElementById('stage');
+const pct = (v, total) => (v / total * 100).toFixed(3) + '%';
+const pad = n => String(n).padStart(2, '0');
+const history = [];
+
+function addHs(parent, [x1, y1, x2, y2, to, cls], extra = {}) {
+  const el = document.createElement('div');
+  el.className = 'hs' + (cls ? ' ' + cls : '');
+  el.style.left = pct(x1, 2000);
+  el.style.top = pct(y1, 1500);
+  el.style.width = pct(x2 - x1, 2000);
+  el.style.height = pct(y2 - y1, 1500);
+  el.dataset.to = extra.label || to;
+  el.addEventListener('click', e => { e.stopPropagation(); (extra.onClick || (() => go(to)))(); });
+  parent.appendChild(el);
+  return el;
+}
+
+// Construir pantallas
+Object.entries(SCREENS).forEach(([id, cfg]) => {
+  id = +id;
+  const s = document.createElement('section');
+  s.className = 'screen';
+  s.id = 's' + id;
+  const img = document.createElement('img');
+  img.className = 'bg';
+  img.src = `assets/s-${pad(id)}.jpg`;
+  img.alt = '';
+  img.draggable = false;
+  s.appendChild(img);
+
+  if (cfg.nav) NAV.forEach(n => addHs(s, n));
+  (cfg.hs || []).forEach(h => addHs(s, h));
+
+  if (cfg.arrows) {
+    const i = FLOW.indexOf(id);
+    if (i > 0) addHs(s, [...PREV, FLOW[i - 1]], { label: '‹' });
+    if (i < FLOW.length - 1) addHs(s, [...NEXT, FLOW[i + 1]], { label: '›' });
+  }
+
+  if (cfg.sheet) {
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    sheet.innerHTML = '<img src="assets/refs-16.png" alt="Referencias y abreviaturas" />';
+    sheet.addEventListener('click', () => sheet.classList.remove('open'));
+    s.appendChild(sheet);
+    addHs(s, [...cfg.sheet, 0], { label: 'NNT', onClick: () => sheet.classList.toggle('open') });
+  }
+  stage.appendChild(s);
+});
+
+let current = null;
+function show(id) {
+  if (!SCREENS[id]) return;
+  document.querySelectorAll('.screen.active').forEach(el => {
+    el.classList.remove('active');
+    el.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open'));
+  });
+  document.getElementById('s' + id).classList.add('active');
+  current = id;
+}
+function go(id) {
+  if (id === current) return;
+  history.push(current);
+  show(id);
+  location.hash = id;
+}
+function close() {
+  const m = SCREENS[current] && SCREENS[current].modal;
+  if (m) go(m);
+}
+function step(d) {
+  const i = FLOW.indexOf(current);
+  if (i >= 0 && FLOW[i + d]) go(FLOW[i + d]);
+}
+
+// Teclado
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'Escape') close();
+  else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('debug');
+});
+// Swipe
+let x0 = null;
+stage.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+stage.addEventListener('touchend', e => {
+  if (x0 === null) return;
+  const dx = e.changedTouches[0].clientX - x0;
+  if (Math.abs(dx) > 70) step(dx < 0 ? 1 : -1);
+  x0 = null;
+});
+addEventListener('hashchange', () => { const id = +location.hash.slice(1); if (id && id !== current) show(id); });
+
+show(+location.hash.slice(1) || 1);
+</script>
+</body>
+</html>
