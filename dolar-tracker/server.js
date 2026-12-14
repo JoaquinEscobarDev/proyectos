@@ -24,6 +24,7 @@ const ESTADO_PATH   = path.join(__dirname, 'data/estado.json');
 // (Hostinger solo despliega dolar-tracker/, así que todo vive aquí adentro)
 const HOME_DIR   = path.join(__dirname, 'home');
 const CARTAS_DIR = path.join(__dirname, 'cartas');
+const ACCIOGEN_DIR = path.join(__dirname, 'acciogen');
 
 function leerSenales() {
   try { return JSON.parse(fs.readFileSync(SENALES_PATH, 'utf-8')); } catch { return []; }
@@ -138,6 +139,12 @@ app.use('/cartas', (req, res, next) => {
   if (tieneAcceso(req)) return next();
   servirGate(res);
 }, express.static(CARTAS_DIR, { index: 'index.html' }));
+
+// ===== ACCIOGEN — prototipo CLM (sin indexar en buscadores) =====
+app.use('/acciogen', (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  next();
+}, express.static(ACCIOGEN_DIR, { index: 'index.html' }));
 
 // ===== RUTAS ESTÁTICAS: portada en / y tracker en /dolar =====
 app.use('/dolar', express.static(path.join(__dirname, 'public')));
