@@ -252,6 +252,48 @@ function reiniciarGaleria() {
   galeriaTimer = setInterval(() => mostrarFoto(fotoActual + 1), 4200);
 }
 
+// ===== GALERÍA DE LA CARTA 3 =====
+const FOTOS3 = [
+  { src: '/cartas/fotos/c3_g1.jpg', cap: 'hasta en el ascensor, contigo 💕' },
+  { src: '/cartas/fotos/c3_g2.jpg', cap: 'un café con corazón ☕💗' },
+  { src: '/cartas/fotos/c3_g3.jpg', cap: 'mi lugar favorito: tus brazos 🫂' },
+  { src: '/cartas/fotos/c3_g4.jpg', cap: 'esa sonrisa 🤍' },
+];
+let foto3 = 0, timer3 = null;
+
+function mostrarFoto3(n) {
+  foto3 = (n + FOTOS3.length) % FOTOS3.length;
+  document.querySelectorAll('#galeria3Fotos img').forEach((img, i) =>
+    img.classList.toggle('activa', i === foto3));
+  document.querySelectorAll('#galeria3Dots .gdot').forEach((d, i) =>
+    d.classList.toggle('activo', i === foto3));
+  document.getElementById('galeria3Cap').textContent = FOTOS3[foto3].cap;
+}
+
+function reiniciarGaleria3() {
+  clearInterval(timer3);
+  timer3 = setInterval(() => mostrarFoto3(foto3 + 1), 4200);
+}
+
+function crearGaleria3() {
+  const cont = document.getElementById('galeria3Fotos');
+  if (!cont || cont.childElementCount > 0) return;
+  const dots = document.getElementById('galeria3Dots');
+  FOTOS3.forEach((f, i) => {
+    const img = document.createElement('img');
+    img.src = f.src;
+    img.alt = f.cap;
+    cont.appendChild(img);
+    const d = document.createElement('span');
+    d.className = 'gdot';
+    d.addEventListener('click', () => { mostrarFoto3(i); reiniciarGaleria3(); });
+    dots.appendChild(d);
+  });
+  cont.addEventListener('click', () => { mostrarFoto3(foto3 + 1); reiniciarGaleria3(); });
+  mostrarFoto3(0);
+  reiniciarGaleria3();
+}
+
 // ===== ABRIR / CERRAR CARTAS =====
 document.querySelectorAll('.carta-toggle').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -259,6 +301,7 @@ document.querySelectorAll('.carta-toggle').forEach(btn => {
     const abierta = carta.classList.toggle('abierta');
     if (abierta) {
       if (carta.id === 'carta1') crearRamo();
+      if (carta.id === 'carta3') crearGaleria3();
       if (carta.id === 'carta2') { florecer(); crearGaleria(); ajustarAlturaLibro(false); }
       setTimeout(() => carta.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     }

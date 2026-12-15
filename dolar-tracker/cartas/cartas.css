@@ -382,3 +382,22 @@ footer a:hover { color: var(--rosa); }
   .rosa-canvas.florecer .rosa-petalo { animation: none; stroke-dashoffset: 0; }
   .rosa-canvas.florecer svg { animation: none; }
 }
+
+/* ===== Carta 3: frases destacadas ===== */
+.carta-texto .cita {
+  text-align: center;
+  font-style: italic;
+  font-size: 1.12rem;
+  line-height: 1.55;
+  color: #b8365f;
+  margin: 1.3rem .4rem;
+  padding: .9rem .8rem;
+  border-top: 1px solid rgba(184, 54, 95, .3);
+  border-bottom: 1px solid rgba(184, 54, 95, .3);
+}
+.carta-texto .nota-cita {
+  text-align: center;
+  font-size: .8rem;
+  color: #8a5a6b;
+  margin-top: -.6rem;
+}
