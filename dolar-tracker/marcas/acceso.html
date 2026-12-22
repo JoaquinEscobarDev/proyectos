@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marcas</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#0d0f14" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0d0f14; color: #e8eaf0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem;
+    }
+    main { width: 100%; max-width: 320px; }
+    h1 { font-family: 'Courier New', monospace; font-size: 2.2rem; letter-spacing: -1px; }
+    label { display: block; color: #9aa3b5; margin: .5rem 0 1.5rem; }
+    input, button { width: 100%; min-height: 52px; border-radius: 12px; font: inherit; }
+    input {
+      background: #151820; border: 1px solid #3a4159; color: #e8eaf0;
+      font-size: 1.4rem; letter-spacing: .3em; padding: 0 1rem;
+    }
+    button { background: #00e5ff; border: 0; color: #06262b; font-weight: 700; margin-top: .75rem; cursor: pointer; }
+    :focus-visible { outline: 2px solid #00e5ff; outline-offset: 2px; }
+    .error { color: #ff8a9b; margin-top: 1rem; }
+    a { display: inline-block; margin-top: 2rem; padding: .5rem 0; color: #9aa3b5; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Marcas</h1>
+    <form method="POST" action="/marcas/acceso">
+      <label for="clave">Escribe tu clave para entrar.</label>
+      <input id="clave" type="password" name="clave" inputmode="numeric" autocomplete="current-password" autofocus required />
+      <button type="submit">Entrar</button>
+    </form>
+    <!--ERROR-->
+    <a href="/">Volver a proyectos.fun</a>
+  </main>
+</body>
+</html>

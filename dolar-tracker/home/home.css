@@ -73,6 +73,8 @@ a.card:hover {
 .card-acciogen:hover { border-color: #a4c61a; box-shadow: 0 12px 32px rgba(164, 198, 26, .14); }
 .card-cartas:hover { border-color: var(--rosa); box-shadow: 0 12px 32px rgba(255, 109, 157, .14); }
 
+.card-marcas:hover { border-color: #ffc14d; box-shadow: 0 12px 32px rgba(255, 193, 77, .14); }
+
 .card-emoji { font-size: 2.2rem; line-height: 1; }
 .card h2 { font-size: 1.25rem; font-weight: 700; }
 .card p  { color: var(--texto2); font-size: .92rem; line-height: 1.5; flex: 1; }
@@ -86,6 +88,7 @@ a.card:hover {
 .card-dolar  .card-cta { color: var(--cyan); }
 .card-cartas .card-cta { color: var(--rosa); }
 .card-acciogen .card-cta { color: #a4c61a; }
+.card-marcas .card-cta { color: #ffc14d; }
 
 .card-proximamente {
   border-style: dashed;

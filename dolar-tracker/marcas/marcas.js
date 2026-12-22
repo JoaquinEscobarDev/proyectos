@@ -1,0 +1,250 @@
+const $ = id => document.getElementById(id);
+const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+// Eje de las barras: de 8:00 a 23:00
+const EJE_INICIO = 8 * 60;
+const EJE_FIN = 23 * 60;
+
+let datos = null;
+let semanaVista = null; // índice de semana dentro de datos.dias
+
+const aUTC = f => Date.parse(`${f}T00:00:00Z`);
+const diaSemana = f => (new Date(aUTC(f)).getUTCDay() + 6) % 7;
+const corta = f => `${Number(f.slice(8))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
+const larga = f => `${DIAS[diaSemana(f)]} ${corta(f)}`;
+const mayuscula = s => s[0].toUpperCase() + s.slice(1);
+const minutos = h => Number(h.slice(0, 2)) * 60 + Number(h.slice(3));
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+// Crea elementos con textContent: las notas nunca se interpretan como HTML
+function el(etiqueta, props = {}, ...hijos) {
+  const { clase, ...resto } = props;
+  const nodo = Object.assign(document.createElement(etiqueta), resto);
+  if (clase) nodo.className = clase;
+  nodo.append(...hijos.filter(h => h !== null && h !== undefined));
+  return nodo;
+}
+
+function horario(turno) {
+  if (!turno?.entrada) return null;
+  return turno.salida ? `${turno.entrada} a ${turno.salida}` : `Desde las ${turno.entrada}`;
+}
+
+function estadoAtraso(d) {
+  if (d.atraso === null) return null;
+  if (d.atraso === 0) return ['ok', 'A tiempo'];
+  return [d.supera ? 'mal' : 'aviso', `${d.atraso} min tarde`];
+}
+
+function estado(d) {
+  if (d.faltaEntrada && d.faltaSalida) return ['mal', 'Sin marcas'];
+  if (d.faltaEntrada) return ['mal', 'Falta la entrada'];
+  if (d.faltaSalida) return ['mal', 'Falta la salida'];
+  if (d.marca && !d.turno?.entrada) return ['neutro', 'Sin horario'];
+  return estadoAtraso(d);
+}
+
+function etiqueta(e) {
+  return e && el('span', { clase: `estado ${e[0]}`, textContent: e[1] });
+}
+
+// ===== CABECERA =====
+function pintarRevision() {
+  const p = $('revisado');
+  if (!datos.revisado) {
+    p.textContent = 'Todavía no se han revisado tus correos.';
+    return;
+  }
+  const { fecha, hora } = datos.revisado;
+  const atrasoDias = (aUTC(datos.hoy) - aUTC(fecha)) / 86400000;
+  const cuando = atrasoDias === 0 ? 'hoy' : atrasoDias === 1 ? 'ayer' : `el ${corta(fecha)}`;
+  // Hay dos revisiones al día: si pasó más de uno sin ninguna, algo falló
+  const viejo = atrasoDias > 1 || (atrasoDias === 1 && datos.hora > '14:00');
+  p.classList.toggle('viejo', viejo);
+  p.textContent = `Correos revisados ${cuando} a las ${hora}${viejo ? '. Puede faltar información.' : ''}`;
+}
+
+// ===== HOY =====
+function pintarHoy() {
+  const d = datos.dias.find(x => x.fecha === datos.hoy);
+  const dato = (nombre, valor, clase) =>
+    el('div', {}, el('dt', { textContent: nombre }), el('dd', { clase, textContent: valor }));
+
+  const hijos = [
+    el('h2', { id: 'hoyTitulo', textContent: `Hoy, ${larga(d.fecha)}` }),
+    el('p', { clase: 'turno', textContent: horario(d.turno) || (d.libre ? 'Libre' : 'Falta tu horario') })
+  ];
+  if (!d.libre || d.marca) {
+    const e = d.atraso === null ? '' : `estado ${estadoAtraso(d)[0]}`;
+    hijos.push(el('dl', { clase: 'datos' },
+      dato('Entrada', d.marca?.entrada || 'Sin registro', d.marca?.entrada ? '' : 'vacio'),
+      dato('Salida', d.marca?.salida || 'Sin registro', d.marca?.salida ? '' : 'vacio'),
+      dato('Atraso', d.atraso === null ? 'Sin dato' : `${d.atraso} min`, d.atraso === null ? 'vacio' : e)));
+  }
+  if (d.turno?.nota) hijos.push(el('p', { clase: 'nota', textContent: d.turno.nota }));
+  if (datos.proximaDevolucion) {
+    const f = datos.proximaDevolucion;
+    const falta = (aUTC(f) - aUTC(datos.hoy)) / 86400000;
+    const cuando = falta === 0 ? 'hoy' : falta === 1 ? `mañana, ${larga(f)}` : `el ${larga(f)}`;
+    hijos.push(el('p', { clase: 'devolucion' }, 'Próxima devolución: ', el('b', { textContent: cuando }), '. Sales 3 horas antes.'));
+  }
+  $('hoy').replaceChildren(...hijos);
+}
+
+// ===== SEMANA =====
+const posicion = min => Math.min(100, Math.max(0, (min - EJE_INICIO) / (EJE_FIN - EJE_INICIO) * 100));
+function tramo(clase, desde, hasta) {
+  const i = el('i', { clase });
+  i.style.left = `${posicion(desde)}%`;
+  i.style.width = `${Math.max(0, posicion(hasta) - posicion(desde))}%`;
+  return i;
+}
+
+function barra(d) {
+  const b = el('div', { clase: 'barra', ariaHidden: 'true' });
+  const { turno, marca } = d;
+  if (turno?.entrada && turno.salida) b.append(tramo('b-turno', minutos(turno.entrada), minutos(turno.salida)));
+  if (d.atraso > 0) {
+    b.append(tramo(`b-atraso${d.supera ? ' supera' : ''}`, minutos(turno.entrada), minutos(marca.entrada)));
+  }
+  if (marca?.entrada || marca?.salida) {
+    // Con una sola marca se dibuja un punto en esa hora
+    const desde = minutos(marca.entrada || marca.salida);
+    b.append(tramo('b-trabajo', desde, minutos(marca.salida || marca.entrada)));
+  }
+  return b;
+}
+
+function filaDia(d) {
+  const turno = horario(d.turno);
+  const titulo = turno || (d.libre ? 'Libre' : 'Horario sin anotar');
+  const cuerpo = el('div', {},
+    el('div', { clase: 'linea' },
+      el('span', { clase: turno ? '' : 'suave', textContent: titulo }),
+      etiqueta(estado(d)) || (d.turno?.porConfirmar ? el('span', { clase: 'estado aviso', textContent: 'Por confirmar' }) : null)));
+  if (turno || d.marca) cuerpo.append(barra(d));
+  if (d.marca) {
+    cuerpo.append(el('p', { clase: 'nota', textContent:
+      `Marcaste ${[d.marca.entrada && `entrada ${d.marca.entrada}`, d.marca.salida && `salida ${d.marca.salida}`].filter(Boolean).join(' y ')}` }));
+  }
+  if (d.devolucion) cuerpo.append(el('p', { clase: 'nota', textContent: 'Día de devolución: sales 3 horas antes' }));
+  for (const nota of [d.turno?.nota, d.marca?.nota]) {
+    if (nota && nota !== titulo) cuerpo.append(el('p', { clase: 'nota', textContent: nota }));
+  }
+  return el('li', { clase: `dia${d.fecha === datos.hoy ? ' es-hoy' : ''}` },
+    el('div', { clase: 'nombre' }, el('b', { textContent: Number(d.fecha.slice(8)) }), mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))),
+    cuerpo);
+}
+
+function pintarSemana() {
+  const dias = datos.dias.slice(semanaVista * 7, semanaVista * 7 + 7);
+  const esActual = dias.some(d => d.fecha === datos.hoy);
+  const numero = dias[0].semana ? `Semana ${dias[0].semana} del ciclo` : 'Semana';
+  $('semanaTitulo').textContent = numero;
+  $('semanaRango').textContent = `${corta(dias[0].fecha)} al ${corta(dias[6].fecha)}${esActual ? ' (esta semana)' : ''}`;
+  $('semana').replaceChildren(...dias.map(filaDia));
+  $('anterior').disabled = semanaVista === 0;
+  $('siguiente').disabled = (semanaVista + 1) * 7 >= datos.dias.length;
+}
+
+// ===== BONO =====
+function pintarBono() {
+  const p = datos.periodos.find(x => x.desde <= datos.hoy && datos.hoy <= x.hasta);
+  const limite = datos.margenMin;
+  const pasados = p.diasSobreMargen;
+  const [clase, veredicto] =
+    pasados.length ? ['mal', `Superaste los ${limite} min`]
+    : !p.diasCalculados ? ['neutro', 'Sin datos para calcular']
+    : p.sinTurno ? ['aviso', 'Limpio en lo que se pudo calcular']
+    : ['ok', 'Vas limpio'];
+
+  const relleno = el('i', { clase: p.atrasoMayor > limite ? 'supera' : '' });
+  relleno.style.width = `${Math.min(100, p.atrasoMayor / limite * 100)}%`;
+
+  const hijos = [
+    el('h2', { id: 'bonoTitulo', textContent: 'Bono de puntualidad' }),
+    el('p', { clase: 'suave', textContent: `Período del ${corta(p.desde)} al ${corta(p.hasta)}, máximo ${limite} min por día` }),
+    el('p', { clase: `veredicto estado ${clase}`, textContent: veredicto })
+  ];
+  if (p.diasCalculados) {
+    hijos.push(el('div', { clase: 'medida' },
+      el('div', { clase: 'linea' }, el('span', { textContent: 'Tu mayor atraso en un día' }),
+        el('span', {}, el('b', { textContent: `${p.atrasoMayor} min` }), ` de ${limite}`)),
+      el('div', { clase: 'pista', ariaHidden: 'true' }, relleno)));
+  }
+  for (const f of pasados) {
+    const d = datos.dias.find(x => x.fecha === f);
+    hijos.push(el('p', { clase: 'linea pasado' },
+      el('span', { textContent: mayuscula(larga(f)) }), el('span', { clase: 'estado mal', textContent: `${d.atraso} min tarde` })));
+  }
+  if (p.sinTurno) {
+    hijos.push(el('p', { clase: 'nota', textContent:
+      `${plural(p.diasCalculados, 'día calculado', 'días calculados')}. ${plural(p.sinTurno, 'día marcado no cuenta', 'días marcados no cuentan')} porque falta la hora de entrada de tu turno.` }));
+  }
+  $('bono').replaceChildren(...hijos);
+}
+
+// ===== HISTORIAL =====
+function tablaPeriodo(p) {
+  const cuerpo = el('tbody');
+  const dias = datos.dias.filter(d => d.fecha >= p.desde && d.fecha <= p.hasta && (d.marca || d.faltaEntrada)).reverse();
+  for (const d of dias) {
+    const nombre = `${mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))} ${corta(d.fecha)}`;
+    cuerpo.append(el('tr', {},
+      el('td', { textContent: nombre }),
+      el('td', { textContent: d.marca?.entrada || 'Falta' }),
+      el('td', { textContent: d.marca?.salida || (d.faltaSalida ? 'Falta' : 'Pendiente') }),
+      el('td', {}, etiqueta(estadoAtraso(d) || estado(d)))));
+    if (d.marca?.nota) cuerpo.append(el('tr', {}, el('td', { clase: 'nota', colSpan: 4, textContent: d.marca.nota })));
+  }
+  return el('table', {},
+    el('thead', {}, el('tr', {}, ...['Día', 'Entrada', 'Salida', 'Atraso'].map(t => el('th', { scope: 'col', textContent: t })))),
+    cuerpo);
+}
+
+function pintarHistorial() {
+  const abiertos = new Set([...document.querySelectorAll('details[open]')].map(d => d.dataset.desde));
+  const bloques = datos.periodos.filter(p => p.diasMarcados).reverse().map(p => {
+    const d = el('details', {},
+      el('summary', {}, `${corta(p.desde)} al ${corta(p.hasta)}`,
+        el('span', { clase: 'suave', textContent: plural(p.diasMarcados, 'día', 'días') })));
+    d.dataset.desde = p.desde;
+    // La tabla se arma recién al abrir: son meses de filas que casi nunca se miran
+    d.addEventListener('toggle', () => {
+      if (d.open && !d.querySelector('table')) d.append(tablaPeriodo(p));
+    });
+    d.open = abiertos.has(p.desde);
+    return d;
+  });
+  $('historial').replaceChildren(...bloques);
+}
+
+// ===== CARGA =====
+async function cargar() {
+  try {
+    const res = await fetch('/marcas/api/datos');
+    if (res.status === 401) return location.reload(); // sesión vencida: vuelve a pedir la clave
+    if (!res.ok) throw new Error(res.status);
+    const nuevos = await res.json();
+    const indiceHoy = Math.floor(nuevos.dias.findIndex(d => d.fecha === nuevos.hoy) / 7);
+    if (!datos || datos.hoy !== nuevos.hoy) semanaVista = indiceHoy;
+    datos = nuevos;
+    pintarRevision();
+    pintarHoy();
+    pintarSemana();
+    pintarBono();
+    pintarHistorial();
+    $('contenido').hidden = false;
+  } catch {
+    $('revisado').classList.add('viejo');
+    $('revisado').textContent = datos
+      ? 'No se pudo actualizar. Ves la última información cargada.'
+      : 'No se pudieron cargar tus marcas. Revisa tu conexión y vuelve a abrir la página.';
+  }
+}
+
+$('anterior').addEventListener('click', () => { semanaVista--; pintarSemana(); });
+$('siguiente').addEventListener('click', () => { semanaVista++; pintarSemana(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+cargar();

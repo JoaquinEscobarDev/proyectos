@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marcas</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#0d0f14" />
+  <link rel="stylesheet" href="/marcas/marcas.css" />
+</head>
+<body>
+  <main>
+    <header class="cabecera">
+      <h1>Marcas</h1>
+      <form method="POST" action="/marcas/salir"><button class="enlace" type="submit">Salir</button></form>
+      <p id="revisado" role="status">Cargando…</p>
+    </header>
+
+    <div id="contenido" hidden>
+      <section id="hoy" class="hoy" aria-labelledby="hoyTitulo"></section>
+
+      <section aria-labelledby="semanaTitulo">
+        <div class="titulo-nav">
+          <button id="anterior" class="flecha" type="button" aria-label="Semana anterior">‹</button>
+          <div>
+            <h2 id="semanaTitulo"></h2>
+            <p id="semanaRango" class="suave"></p>
+          </div>
+          <button id="siguiente" class="flecha" type="button" aria-label="Semana siguiente">›</button>
+        </div>
+        <ol id="semana" class="semana"></ol>
+        <p class="leyenda" aria-hidden="true">
+          <span><i class="m-turno"></i>Turno</span>
+          <span><i class="m-trabajo"></i>Marcado</span>
+          <span><i class="m-atraso"></i>Atraso</span>
+        </p>
+      </section>
+
+      <section id="bono" aria-labelledby="bonoTitulo"></section>
+
+      <section aria-labelledby="historialTitulo">
+        <h2 id="historialTitulo">Historial</h2>
+        <div id="historial"></div>
+      </section>
+    </div>
+  </main>
+  <script src="/marcas/marcas.js"></script>
+</body>
+</html>
