@@ -13,6 +13,7 @@ const { actualizarHistorial, leerHistorial, historialPorDia } = require('./servi
 const { analizar } = require('./services/analisis');
 const { enviarPush } = require('./services/push');
 const apiRouter = require('./routes/api');
+const marcasRouter = require('./routes/marcas');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -145,6 +146,9 @@ app.use('/acciogen', (req, res, next) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   next();
 }, express.static(ACCIOGEN_DIR, { index: 'index.html' }));
+
+// ===== MARCAS — turnos y marcas, con clave validada en el servidor =====
+app.use('/marcas', marcasRouter);
 
 // ===== RUTAS ESTÁTICAS: portada en / y tracker en /dolar =====
 app.use('/dolar', express.static(path.join(__dirname, 'public')));
