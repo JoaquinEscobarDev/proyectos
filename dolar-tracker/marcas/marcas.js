@@ -31,6 +31,11 @@ function horario(turno) {
   return turno.salida ? `${turno.entrada} a ${turno.salida}` : `Desde las ${turno.entrada}`;
 }
 
+// Un día sin horario anotado muestra su motivo (vacaciones, permiso, falta…)
+function tituloDia(d, sinDatos) {
+  return horario(d.turno) || (d.libre ? d.turno?.nota || 'Libre' : sinDatos);
+}
+
 function estadoAtraso(d) {
   if (d.atraso === null) return null;
   if (d.atraso === 0) return ['ok', 'A tiempo'];
@@ -71,9 +76,10 @@ function pintarHoy() {
   const dato = (nombre, valor, clase) =>
     el('div', {}, el('dt', { textContent: nombre }), el('dd', { clase, textContent: valor }));
 
+  const titulo = tituloDia(d, 'Falta tu horario');
   const hijos = [
     el('h2', { id: 'hoyTitulo', textContent: `Hoy, ${larga(d.fecha)}` }),
-    el('p', { clase: 'turno', textContent: horario(d.turno) || (d.libre ? 'Libre' : 'Falta tu horario') })
+    el('p', { clase: 'turno', textContent: titulo })
   ];
   if (!d.libre || d.marca) {
     const e = d.atraso === null ? '' : `estado ${estadoAtraso(d)[0]}`;
@@ -82,7 +88,7 @@ function pintarHoy() {
       dato('Salida', d.marca?.salida || 'Sin registro', d.marca?.salida ? '' : 'vacio'),
       dato('Atraso', d.atraso === null ? 'Sin dato' : `${d.atraso} min`, d.atraso === null ? 'vacio' : e)));
   }
-  if (d.turno?.nota) hijos.push(el('p', { clase: 'nota', textContent: d.turno.nota }));
+  if (d.turno?.nota && d.turno.nota !== titulo) hijos.push(el('p', { clase: 'nota', textContent: d.turno.nota }));
   if (datos.proximaDevolucion) {
     const f = datos.proximaDevolucion;
     const falta = (aUTC(f) - aUTC(datos.hoy)) / 86400000;
@@ -118,7 +124,7 @@ function barra(d) {
 
 function filaDia(d) {
   const turno = horario(d.turno);
-  const titulo = turno || (d.libre ? 'Libre' : 'Horario sin anotar');
+  const titulo = tituloDia(d, 'Horario sin anotar');
   const cuerpo = el('div', {},
     el('div', { clase: 'linea' },
       el('span', { clase: turno ? '' : 'suave', textContent: titulo }),

@@ -14,7 +14,7 @@ const ZONA = 'America/Santiago';
 const CONFIG_INICIAL = {
   margenMin: 15,        // atraso máximo por día para no perder el bono
   diaInicioPeriodo: 15, // el período del bono va de este día al anterior del mes siguiente
-  ciclo: null           // { desde, ancla, semanaAncla, semanas: [{ libres, devolucion }] }
+  ciclo: null           // { desde, ancla, semanaAncla, devolucionDesde?, semanas: [{ libres, devolucion }] }
 };
 
 const vacio = () => ({ config: { ...CONFIG_INICIAL }, turnos: {}, marcas: {}, revisadoEn: null });
@@ -87,11 +87,17 @@ function calcularDia(fecha, datos, revisado) {
   const faltaEntrada = cerrado && !marca?.entrada && Boolean(turno?.entrada || marca?.salida);
   const faltaSalida = cerrado && !marca?.salida && Boolean(turno?.entrada || marca?.entrada);
 
+  const libre = turno ? !turno.entrada : Boolean(reglas?.libres.includes(diaSemana(fecha)));
+
+  // Lo anotado para el día manda sobre el ciclo. Un feriado o día libre no tiene
+  // devolución, y las reglas nuevas no se aplican a semanas ya pasadas.
+  const devolucionCiclo = !libre && reglas?.devolucion === diaSemana(fecha)
+    && fecha >= (config.ciclo.devolucionDesde || config.ciclo.desde);
+  const devolucion = turno?.devolucion ?? devolucionCiclo;
+
   return {
-    fecha, semana, turno, marca, atraso,
+    fecha, semana, turno, marca, atraso, libre, devolucion,
     supera: atraso !== null && atraso > config.margenMin,
-    libre: turno ? !turno.entrada : Boolean(reglas?.libres.includes(diaSemana(fecha))),
-    devolucion: reglas?.devolucion === diaSemana(fecha),
     faltaEntrada, faltaSalida
   };
 }
@@ -151,7 +157,7 @@ const esHora = x => typeof x === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(x)
 const esDia = x => Number.isInteger(x) && x >= 0 && x <= 6;
 
 const CAMPOS = {
-  turnos: { entrada: esHora, salida: esHora, nota: x => typeof x === 'string' && x.length <= 200, porConfirmar: x => typeof x === 'boolean' },
+  turnos: { entrada: esHora, salida: esHora, nota: x => typeof x === 'string' && x.length <= 200, porConfirmar: x => typeof x === 'boolean', devolucion: x => typeof x === 'boolean' },
   marcas: { entrada: esHora, salida: esHora, nota: x => typeof x === 'string' && x.length <= 200 }
 };
 
@@ -160,6 +166,7 @@ const CONFIG_VALIDA = {
   diaInicioPeriodo: x => Number.isInteger(x) && x >= 1 && x <= 28,
   ciclo: x => x === null || (esObjeto(x)
     && esFecha(x.desde) && esFecha(x.ancla) && diaSemana(x.ancla) === 0
+    && (x.devolucionDesde === undefined || esFecha(x.devolucionDesde))
     && Array.isArray(x.semanas) && x.semanas.length >= 1 && x.semanas.length <= 52
     && Number.isInteger(x.semanaAncla) && x.semanaAncla >= 1 && x.semanaAncla <= x.semanas.length
     && x.semanas.every(s => esObjeto(s) && Array.isArray(s.libres) && s.libres.every(esDia)
