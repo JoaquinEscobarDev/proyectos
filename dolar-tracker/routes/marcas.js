@@ -10,13 +10,16 @@ const path = require('path');
 const marcas = require('../services/marcas');
 
 const router = express.Router();
+// Huella del archivo que está corriendo: si dos respuestas traen huellas distintas,
+// hay dos versiones o dos procesos sirviendo el sitio.
+const HUELLA = crypto.createHash('sha256').update(fs.readFileSync(__filename)).digest('hex').slice(0, 8);
 const DIR = path.join(__dirname, '../marcas');
 const CLAVE = process.env.MARCAS_CLAVE || '';
 const TOKEN = process.env.MARCAS_TOKEN || '';
 const COOKIE = 'marcas_sesion';
 const DURACION_S = 60 * 60 * 24 * 180;
 
-const CONFIGURADO = CLAVE.length >= 6 && TOKEN.length >= 32;
+let CONFIGURADO = CLAVE.length >= 6 && TOKEN.length >= 32;
 if (!CONFIGURADO) {
   console.warn('[Marcas] Desactivado: faltan MARCAS_CLAVE (mín. 6) y/o MARCAS_TOKEN (mín. 32).');
 }
@@ -52,6 +55,7 @@ function servirAcceso(res, estado, mensaje = '') {
 
 router.use((req, res, next) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.setHeader('X-Marcas-Huella', `${HUELLA}-${process.pid}`);
   res.setHeader('Cache-Control', 'no-store');
   if (!CONFIGURADO) return res.status(503).type('text').send('Marcas todavía no está configurado.');
   next();
@@ -83,13 +87,51 @@ router.post('/salir', (req, res) => {
 
 const tieneToken = req => iguales(req.headers.authorization || '', `Bearer ${TOKEN}`);
 
+// Primera barrera, independiente de las comparaciones: sin ninguna credencial en la
+// petición no se entrega nada, sea cual sea el resultado de lo que viene después.
+const traeCredenciales = req =>
+  Boolean(req.headers.authorization) || new RegExp(`(?:^|;\\s*)${COOKIE}=`).test(req.headers.cookie || '');
+const autorizado = req => traeCredenciales(req) && (tieneSesion(req) || tieneToken(req));
+const conToken = req => traeCredenciales(req) && tieneToken(req);
+
+// Autoprueba: comprueba que la verificación rechaza lo que debe y acepta lo que debe.
+// Si algo no cuadra, la sección se apaga (responde 503) en vez de arriesgar los datos.
+function autoprueba() {
+  const vence = Date.now() + 60000;
+  const casos = [
+    [autorizado({ headers: {} }), false, 'sin credenciales'],
+    [autorizado({ headers: { authorization: `Bearer ${TOKEN}x` } }), false, 'token incorrecto'],
+    [autorizado({ headers: { authorization: '' , cookie: `${COOKIE}=1.abc` } }), false, 'cookie falsa'],
+    [conToken({ headers: {} }), false, 'escritura sin token'],
+    [autorizado({ headers: { authorization: `Bearer ${TOKEN}` } }), true, 'token correcto'],
+    [autorizado({ headers: { cookie: `${COOKIE}=${vence}.${firmar(vence)}` } }), true, 'sesión correcta']
+  ];
+  const fallos = casos.filter(([real, esperado]) => real !== esperado).map(c => c[2]);
+  if (fallos.length) {
+    CONFIGURADO = false;
+    console.error(`[Marcas] AUTOPRUEBA FALLIDA (${fallos.join(', ')}). Sección desactivada. huella=${HUELLA} pid=${process.pid}`);
+  }
+  return !fallos.length;
+}
+if (CONFIGURADO) {
+  const ok = autoprueba();
+  console.log(`[Marcas] arranque huella=${HUELLA} pid=${process.pid} node=${process.version} NODE_ENV=${process.env.NODE_ENV || '-'} autoprueba=${ok ? 'ok' : 'FALLIDA'}`);
+  setInterval(() => { if (CONFIGURADO) autoprueba(); }, 60 * 1000).unref();
+}
+
+// Toda la API exige credenciales aquí, antes de llegar a cada ruta
+router.use('/api', (req, res, next) => {
+  if (!autorizado(req)) return res.status(401).json({ error: 'No autorizado.' });
+  next();
+});
+
 router.get('/api/datos', (req, res) => {
-  if (!tieneSesion(req) && !tieneToken(req)) return res.status(401).json({ error: 'No autorizado.' });
+  if (!autorizado(req)) return res.status(401).json({ error: 'No autorizado.' });
   res.json(marcas.vista(marcas.leer()));
 });
 
 router.post('/api/datos', (req, res) => {
-  if (!tieneToken(req)) return res.status(401).json({ error: 'No autorizado.' });
+  if (!conToken(req)) return res.status(401).json({ error: 'No autorizado.' });
   try {
     const datos = marcas.aplicar(marcas.leer(), req.body);
     marcas.guardar(datos);
