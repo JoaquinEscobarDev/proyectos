@@ -7,7 +7,8 @@ const EJE_INICIO = 8 * 60;
 const EJE_FIN = 23 * 60;
 
 let datos = null;
-let semanaVista = null; // índice de semana dentro de datos.dias
+let periodoVista = null; // índice del período dentro de datos.periodos
+let diaSel = null;       // fecha del día abierto en el detalle
 
 const aUTC = f => Date.parse(`${f}T00:00:00Z`);
 const diaSemana = f => (new Date(aUTC(f)).getUTCDay() + 6) % 7;
@@ -123,7 +124,7 @@ function barra(d) {
   return b;
 }
 
-function filaDia(d) {
+function filaDia(d, solo = false) {
   const turno = horario(d.turno);
   const titulo = tituloDia(d, 'Horario sin anotar');
   const cuerpo = el('div', {},
@@ -141,20 +142,62 @@ function filaDia(d) {
   for (const nota of [d.turno?.nota, d.marca?.nota]) {
     if (nota && nota !== titulo) cuerpo.append(el('p', { clase: 'nota', textContent: nota }));
   }
-  return el('li', { clase: `dia${d.fecha === datos.hoy ? ' es-hoy' : ''}` },
-    el('div', { clase: 'nombre' }, el('b', { textContent: Number(d.fecha.slice(8)) }), mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))),
+  return el('li', { clase: `dia${d.fecha === datos.hoy ? ' es-hoy' : ''}${solo ? ' solo' : ''}` },
+    solo ? null : el('div', { clase: 'nombre' }, el('b', { textContent: Number(d.fecha.slice(8)) }), mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))),
     cuerpo);
 }
 
+// Estado de un día para el calendario: [clase del punto, texto para lectores de pantalla]
+function estadoDia(d) {
+  if (d.faltaEntrada || d.faltaSalida) return ['mal', 'falta una marca'];
+  if (d.supera) return ['mal', `${d.atraso} min tarde, sobre el margen`];
+  if (d.atraso > 0) return ['aviso', `${d.atraso} min tarde`];
+  if (d.marca?.entrada || d.marca?.salida) return d.atraso === 0 ? ['ok', 'a tiempo'] : ['neutro', 'con marca'];
+  if (d.turno?.entrada) return ['turno', 'turno pendiente'];
+  return [null, d.libre ? 'libre' : 'sin horario'];
+}
+
+function pintarCalendario() {
+  const p = datos.periodos[periodoVista];
+  const porFecha = new Map(datos.dias.map(d => [d.fecha, d]));
+  const lunes = f => new Date(aUTC(f) - diaSemana(f) * 86400000).toISOString().slice(0, 10);
+  const sumar = (f, n) => new Date(aUTC(f) + n * 86400000).toISOString().slice(0, 10);
+
+  const celdas = DIAS.map(n => el('span', { clase: 'cal-dia-nombre', textContent: n.slice(0, 3) }));
+  for (let f = lunes(p.desde); f <= sumar(lunes(p.hasta), 6); f = sumar(f, 1)) {
+    const d = porFecha.get(f);
+    const dentro = f >= p.desde && f <= p.hasta;
+    if (!d || !dentro) {
+      celdas.push(el('span', { clase: `cal-celda fuera${dentro ? ' sin-datos' : ''}`, textContent: Number(f.slice(8)) }));
+      continue;
+    }
+    const [punto, texto] = estadoDia(d);
+    const celda = el('button', {
+      type: 'button',
+      clase: ['cal-celda', d.libre && !d.marca ? 'libre' : '', f === datos.hoy ? 'es-hoy' : '', f === diaSel ? 'sel' : ''].join(' ').replace(/\s+/g, ' ').trim(),
+      ariaLabel: `${larga(f)}, ${texto}`,
+      ariaPressed: String(f === diaSel)
+    }, el('b', { textContent: Number(f.slice(8)) }), el('i', { clase: punto ? `punto p-${punto}` : 'punto' }));
+    celda.addEventListener('click', () => { diaSel = f; pintarSemana(); });
+    celdas.push(celda);
+  }
+  $('calendario').replaceChildren(...celdas);
+}
+
 function pintarSemana() {
-  const dias = datos.dias.slice(semanaVista * 7, semanaVista * 7 + 7);
-  const esActual = dias.some(d => d.fecha === datos.hoy);
-  const numero = dias[0].semana ? `Semana ${dias[0].semana} del ciclo` : 'Semana';
-  $('semanaTitulo').textContent = numero;
-  $('semanaRango').textContent = `${corta(dias[0].fecha)} al ${corta(dias[6].fecha)}${esActual ? ' (esta semana)' : ''}`;
-  $('semana').replaceChildren(...dias.map(filaDia));
-  $('anterior').disabled = semanaVista === 0;
-  $('siguiente').disabled = (semanaVista + 1) * 7 >= datos.dias.length;
+  const p = datos.periodos[periodoVista];
+  const esActual = p.desde <= datos.hoy && datos.hoy <= p.hasta;
+  if (!diaSel || diaSel < p.desde || diaSel > p.hasta) diaSel = esActual ? datos.hoy : p.desde;
+
+  $('semanaTitulo').textContent = `${mayuscula(corta(p.desde))} al ${corta(p.hasta)}`;
+  $('semanaRango').textContent = esActual ? 'Período del bono (el actual)' : 'Período del bono';
+  pintarCalendario();
+
+  const d = datos.dias.find(x => x.fecha === diaSel);
+  $('diaTitulo').textContent = mayuscula(larga(diaSel)) + (d?.semana ? ` · semana ${d.semana} del ciclo` : '');
+  $('semana').replaceChildren(...(d ? [filaDia(d, true)] : []));
+  $('anterior').disabled = periodoVista === 0;
+  $('siguiente').disabled = periodoVista >= datos.periodos.length - 1;
 }
 
 // ===== BONO =====
@@ -251,8 +294,10 @@ async function cargar() {
     if (res.status === 401) return location.reload(); // sesión vencida: vuelve a pedir la clave
     if (!res.ok) throw new Error(res.status);
     const nuevos = await res.json();
-    const indiceHoy = Math.floor(nuevos.dias.findIndex(d => d.fecha === nuevos.hoy) / 7);
-    if (!datos || datos.hoy !== nuevos.hoy) semanaVista = indiceHoy;
+    if (!datos || datos.hoy !== nuevos.hoy) {
+      periodoVista = nuevos.periodos.findIndex(p => p.desde <= nuevos.hoy && nuevos.hoy <= p.hasta);
+      diaSel = nuevos.hoy;
+    }
     datos = nuevos;
     pintarRevision();
     pintarHoy();
@@ -269,7 +314,7 @@ async function cargar() {
   }
 }
 
-$('anterior').addEventListener('click', () => { semanaVista--; pintarSemana(); });
-$('siguiente').addEventListener('click', () => { semanaVista++; pintarSemana(); });
+$('anterior').addEventListener('click', () => { periodoVista--; pintarSemana(); });
+$('siguiente').addEventListener('click', () => { periodoVista++; pintarSemana(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
 cargar();

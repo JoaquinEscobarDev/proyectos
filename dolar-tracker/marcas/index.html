@@ -21,13 +21,21 @@
 
       <section aria-labelledby="semanaTitulo">
         <div class="titulo-nav">
-          <button id="anterior" class="flecha" type="button" aria-label="Semana anterior">‹</button>
+          <button id="anterior" class="flecha" type="button" aria-label="Período anterior">‹</button>
           <div>
             <h2 id="semanaTitulo"></h2>
             <p id="semanaRango" class="suave"></p>
           </div>
-          <button id="siguiente" class="flecha" type="button" aria-label="Semana siguiente">›</button>
+          <button id="siguiente" class="flecha" type="button" aria-label="Período siguiente">›</button>
         </div>
+        <div id="calendario" class="calendario"></div>
+        <p class="leyenda leyenda-cal" aria-hidden="true">
+          <span><i class="p-ok"></i>A tiempo</span>
+          <span><i class="p-aviso"></i>Atraso</span>
+          <span><i class="p-mal"></i>Sobre el margen o falta marca</span>
+          <span><i class="p-turno"></i>Turno pendiente</span>
+        </p>
+        <h3 id="diaTitulo" class="dia-titulo"></h3>
         <ol id="semana" class="semana"></ol>
         <p class="leyenda" aria-hidden="true">
           <span><i class="m-turno"></i>Turno</span>

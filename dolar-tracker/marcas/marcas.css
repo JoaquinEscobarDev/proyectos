@@ -113,6 +113,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; }
 .m-turno { background: var(--turno); } .m-trabajo { background: var(--cyan); } .m-atraso { background: var(--aviso); }
 
+/* Calendario del período */
+.calendario { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-top: 1rem; }
+.cal-dia-nombre { text-align: center; color: var(--texto2); font-size: .72rem; text-transform: uppercase; letter-spacing: .8px; padding-bottom: .25rem; }
+.cal-celda {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-height: 54px; border-radius: 14px; border: 1px solid transparent; background: rgba(255, 255, 255, .025);
+  color: var(--texto); font-variant-numeric: tabular-nums; transition: background .2s, border-color .2s, transform .1s;
+}
+.cal-celda b { font-size: 1.02rem; font-weight: 600; line-height: 1; }
+button.cal-celda:hover { background: var(--bg3); }
+button.cal-celda:active { transform: scale(.95); }
+.cal-celda.libre b { color: var(--texto2); font-weight: 400; }
+.cal-celda.fuera { background: none; color: var(--texto2); opacity: .3; font-size: .95rem; }
+.cal-celda.sin-datos { opacity: .55; background: rgba(255, 255, 255, .02); }
+.cal-celda.es-hoy { border-color: rgba(0, 229, 255, .55); }
+.cal-celda.es-hoy b { color: var(--cyan); }
+.cal-celda.sel { background: rgba(0, 229, 255, .14); border-color: var(--cyan); box-shadow: 0 0 14px rgba(0, 229, 255, .18); }
+.punto { display: block; width: 7px; height: 7px; border-radius: 50%; }
+.p-ok { background: var(--ok); } .p-aviso { background: var(--aviso); } .p-mal { background: var(--mal); }
+.p-neutro { background: var(--texto2); }
+.punto.p-turno, i.p-turno { background: none; box-shadow: inset 0 0 0 1.5px #5b6586; }
+.leyenda-cal { margin-top: .9rem; }
+.leyenda-cal i { width: 8px; height: 8px; }
+.dia-titulo { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--borde); font-size: 1rem; font-weight: 600; }
+.semana { margin-top: .25rem; }
+.dia.solo { grid-template-columns: 1fr; padding: .6rem .25rem .3rem; }
+.dia.solo.es-hoy { background: none; box-shadow: none; }
+.dia.solo + .dia, .dia.solo { border-top: 0; }
+
 /* Estados: texto con una pastilla del mismo color, suave */
 .estado { white-space: nowrap; font-weight: 600; font-size: .82rem; padding: .12rem .6rem; border-radius: 999px; line-height: 1.5; }
 .estado.ok { color: var(--ok); background: rgba(79, 214, 148, .12); }
