@@ -36,23 +36,24 @@ function tituloDia(d, sinDatos) {
   return horario(d.turno) || (d.libre ? d.turno?.nota || 'Libre' : sinDatos);
 }
 
-function estadoAtraso(d) {
-  if (d.atraso === null) return null;
+// Cada estado es [clase, texto], o null si no hay nada que decir
+function estadoEntrada(d) {
+  if (d.faltaEntrada) return ['mal', 'Falta la entrada'];
+  if (!d.marca?.entrada) return null;
+  if (d.atraso === null) return ['neutro', 'Sin horario'];
   if (d.atraso === 0) return ['ok', 'A tiempo'];
   return [d.supera ? 'mal' : 'aviso', `${d.atraso} min tarde`];
 }
 
-function estado(d) {
-  if (d.faltaEntrada && d.faltaSalida) return ['mal', 'Sin marcas'];
-  if (d.faltaEntrada) return ['mal', 'Falta la entrada'];
+function estadoSalida(d) {
   if (d.faltaSalida) return ['mal', 'Falta la salida'];
-  if (d.marca && !d.turno?.entrada) return ['neutro', 'Sin horario'];
-  return estadoAtraso(d);
+  if (!d.marca?.salida) return null;
+  if (d.difSalida === null) return ['neutro', 'Sin horario'];
+  if (d.difSalida === 0) return ['ok', 'A la hora'];
+  return d.difSalida < 0 ? ['aviso', `${-d.difSalida} min antes`] : ['neutro', `${d.difSalida} min después`];
 }
 
-function etiqueta(e) {
-  return e && el('span', { clase: `estado ${e[0]}`, textContent: e[1] });
-}
+const etiqueta = e => e && el('span', { clase: `estado ${e[0]}`, textContent: e[1] });
 
 // ===== CABECERA =====
 function pintarRevision() {
@@ -73,8 +74,10 @@ function pintarRevision() {
 // ===== HOY =====
 function pintarHoy() {
   const d = datos.dias.find(x => x.fecha === datos.hoy);
-  const dato = (nombre, valor, clase) =>
-    el('div', {}, el('dt', { textContent: nombre }), el('dd', { clase, textContent: valor }));
+  const dato = (nombre, hora, e) => el('div', {},
+    el('dt', { textContent: nombre }),
+    el('dd', { clase: hora ? '' : 'vacio', textContent: hora || 'Sin registro' }),
+    e && el('dd', { clase: 'detalle' }, etiqueta(e)));
 
   const titulo = tituloDia(d, 'Falta tu horario');
   const hijos = [
@@ -82,11 +85,9 @@ function pintarHoy() {
     el('p', { clase: 'turno', textContent: titulo })
   ];
   if (!d.libre || d.marca) {
-    const e = d.atraso === null ? '' : `estado ${estadoAtraso(d)[0]}`;
     hijos.push(el('dl', { clase: 'datos' },
-      dato('Entrada', d.marca?.entrada || 'Sin registro', d.marca?.entrada ? '' : 'vacio'),
-      dato('Salida', d.marca?.salida || 'Sin registro', d.marca?.salida ? '' : 'vacio'),
-      dato('Atraso', d.atraso === null ? 'Sin dato' : `${d.atraso} min`, d.atraso === null ? 'vacio' : e)));
+      dato('Entrada', d.marca?.entrada, estadoEntrada(d)),
+      dato('Salida', d.marca?.salida, estadoSalida(d))));
   }
   if (d.turno?.nota && d.turno.nota !== titulo) hijos.push(el('p', { clase: 'nota', textContent: d.turno.nota }));
   if (datos.proximaDevolucion) {
@@ -128,11 +129,13 @@ function filaDia(d) {
   const cuerpo = el('div', {},
     el('div', { clase: 'linea' },
       el('span', { clase: turno ? '' : 'suave', textContent: titulo }),
-      etiqueta(estado(d)) || (d.turno?.porConfirmar ? el('span', { clase: 'estado aviso', textContent: 'Por confirmar' }) : null)));
+      d.turno?.porConfirmar ? etiqueta(['aviso', 'Por confirmar']) : null));
   if (turno || d.marca) cuerpo.append(barra(d));
-  if (d.marca) {
-    cuerpo.append(el('p', { clase: 'nota', textContent:
-      `Marcaste ${[d.marca.entrada && `entrada ${d.marca.entrada}`, d.marca.salida && `salida ${d.marca.salida}`].filter(Boolean).join(' y ')}` }));
+  for (const [nombre, hora, e] of [['Entrada', d.marca?.entrada, estadoEntrada(d)], ['Salida', d.marca?.salida, estadoSalida(d)]]) {
+    if (hora || e) {
+      cuerpo.append(el('p', { clase: 'linea marcada' },
+        el('span', { textContent: `${nombre} ${hora || 'sin marca'}` }), etiqueta(e)));
+    }
   }
   if (d.devolucion) cuerpo.append(el('p', { clase: 'nota', textContent: 'Día de devolución: sales 3 horas antes' }));
   for (const nota of [d.turno?.nota, d.marca?.nota]) {
@@ -191,21 +194,35 @@ function pintarBono() {
   $('bono').replaceChildren(...hijos);
 }
 
+// ===== SALIDAS =====
+function pintarSalidas() {
+  const p = datos.periodos.find(x => x.desde <= datos.hoy && datos.hoy <= x.hasta);
+  const hijos = [
+    el('h2', { id: 'salidasTitulo', textContent: 'Salidas' }),
+    el('p', { clase: 'suave', textContent: 'Mismo período, aparte de la cuenta del bono' }),
+    el('p', { clase: 'salidas', textContent:
+      !p.salidasCalculadas ? 'Todavía no hay salidas para comparar con tu turno.'
+      : !p.salidasAntes ? 'No has salido antes de la hora.'
+      : `Saliste antes de la hora ${p.salidasAntes} de ${plural(p.salidasCalculadas, 'día', 'días')}. La vez que más, ${p.salidaMasTemprana} min antes.` })
+  ];
+  $('salidas').replaceChildren(...hijos);
+}
+
 // ===== HISTORIAL =====
 function tablaPeriodo(p) {
   const cuerpo = el('tbody');
   const dias = datos.dias.filter(d => d.fecha >= p.desde && d.fecha <= p.hasta && (d.marca || d.faltaEntrada)).reverse();
   for (const d of dias) {
     const nombre = `${mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))} ${corta(d.fecha)}`;
+    const celda = (hora, e) => el('td', {}, hora || (e ? 'Sin marca' : 'Pendiente'), e && el('div', {}, etiqueta(e)));
     cuerpo.append(el('tr', {},
       el('td', { textContent: nombre }),
-      el('td', { textContent: d.marca?.entrada || 'Falta' }),
-      el('td', { textContent: d.marca?.salida || (d.faltaSalida ? 'Falta' : 'Pendiente') }),
-      el('td', {}, etiqueta(estadoAtraso(d) || estado(d)))));
-    if (d.marca?.nota) cuerpo.append(el('tr', {}, el('td', { clase: 'nota', colSpan: 4, textContent: d.marca.nota })));
+      celda(d.marca?.entrada, estadoEntrada(d)),
+      celda(d.marca?.salida, estadoSalida(d))));
+    if (d.marca?.nota) cuerpo.append(el('tr', {}, el('td', { clase: 'nota', colSpan: 3, textContent: d.marca.nota })));
   }
   return el('table', {},
-    el('thead', {}, el('tr', {}, ...['Día', 'Entrada', 'Salida', 'Atraso'].map(t => el('th', { scope: 'col', textContent: t })))),
+    el('thead', {}, el('tr', {}, ...['Día', 'Entrada', 'Salida'].map(t => el('th', { scope: 'col', textContent: t })))),
     cuerpo);
 }
 
@@ -240,6 +257,7 @@ async function cargar() {
     pintarHoy();
     pintarSemana();
     pintarBono();
+    pintarSalidas();
     pintarHistorial();
     $('contenido').hidden = false;
   } catch {

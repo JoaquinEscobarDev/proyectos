@@ -29,10 +29,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .hoy { background: var(--bg2); border-radius: 16px; padding: 1.25rem; margin-top: 1.25rem; }
 .hoy h2 { font-size: 1rem; font-weight: 600; color: var(--texto2); }
 .hoy .turno { font-size: clamp(1.9rem, 9vw, 2.6rem); font-weight: 700; line-height: 1.2; margin: .15rem 0 1rem; }
-.datos { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+.datos { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; }
 .datos dt { color: var(--texto2); font-size: .85rem; }
 .datos dd { font-size: 1.2rem; font-weight: 600; }
 .datos dd.vacio { color: var(--texto2); font-weight: 400; font-size: 1rem; }
+.datos .detalle { font-size: .9rem; }
 .devolucion { border-top: 1px solid var(--borde); margin-top: 1rem; padding-top: .9rem; }
 
 /* ===== SEMANA ===== */
@@ -53,6 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .barra .b-atraso { top: 0; bottom: 0; background: var(--aviso); min-width: 3px; border-radius: 4px 0 0 4px; }
 .barra .b-atraso.supera { background: var(--mal); }
 .nota { color: var(--texto2); font-size: .88rem; }
+.marcada { font-size: .92rem; }
+.salidas { margin-top: .6rem; }
 .leyenda { display: flex; gap: 1.1rem; color: var(--texto2); font-size: .82rem; margin-top: .4rem; }
 .leyenda i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: .4rem; }
 .m-turno { background: var(--turno); } .m-trabajo { background: var(--cyan); } .m-atraso { background: var(--aviso); }
@@ -81,6 +84,6 @@ details[open] summary::after { content: '−'; }
 summary span { margin-left: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-bottom: 1rem; }
 th { text-align: left; color: var(--texto2); font-weight: 400; font-size: .85rem; padding: .3rem 0; }
-td { padding: .5rem 0; border-top: 1px solid var(--bg3); }
-th:last-child, td:last-child { text-align: right; }
-td.nota { text-align: left !important; border-top: 0; padding-top: 0; }
+td { vertical-align: top; padding: .5rem 0; border-top: 1px solid var(--bg3); }
+td .estado { font-size: .85rem; }
+td.nota { border-top: 0; padding-top: 0; }

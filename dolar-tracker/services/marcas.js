@@ -81,6 +81,11 @@ function calcularDia(fecha, datos, revisado) {
     ? Math.max(0, minutos(marca.entrada) - minutos(turno.entrada))
     : null;
 
+  // Negativo si salió antes de la hora. El turno anotado ya trae descontada la devolución.
+  const difSalida = turno?.salida && marca?.salida
+    ? minutos(marca.salida) - minutos(turno.salida)
+    : null;
+
   // Solo se da por faltante una marca si hubo una revisión después de ese día:
   // antes de eso el comprobante puede simplemente no haberse leído todavía.
   const cerrado = Boolean(revisado) && fecha < revisado.fecha;
@@ -96,7 +101,7 @@ function calcularDia(fecha, datos, revisado) {
   const devolucion = turno?.devolucion ?? devolucionCiclo;
 
   return {
-    fecha, semana, turno, marca, atraso, libre, devolucion,
+    fecha, semana, turno, marca, atraso, difSalida, libre, devolucion,
     supera: atraso !== null && atraso > config.margenMin,
     faltaEntrada, faltaSalida
   };
@@ -105,13 +110,18 @@ function calcularDia(fecha, datos, revisado) {
 function resumirPeriodo(periodo, dias) {
   const conMarca = dias.filter(d => d.marca);
   const conAtraso = dias.filter(d => d.atraso !== null);
+  const conSalida = dias.filter(d => d.difSalida !== null);
+  const salidasAntes = conSalida.filter(d => d.difSalida < 0);
   return {
     ...periodo,
     diasMarcados: conMarca.length,
     sinTurno: conMarca.filter(d => d.atraso === null && !d.turno?.entrada).length,
     diasCalculados: conAtraso.length,
     atrasoMayor: conAtraso.reduce((m, d) => Math.max(m, d.atraso), 0),
-    diasSobreMargen: conAtraso.filter(d => d.supera).map(d => d.fecha)
+    diasSobreMargen: conAtraso.filter(d => d.supera).map(d => d.fecha),
+    salidasCalculadas: conSalida.length,
+    salidasAntes: salidasAntes.length,
+    salidaMasTemprana: salidasAntes.reduce((m, d) => Math.max(m, -d.difSalida), 0)
   };
 }
 
