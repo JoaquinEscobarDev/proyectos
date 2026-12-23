@@ -119,6 +119,16 @@ function aplicar(datos, op) {
     const item = buscar(nuevo, op.lista, op.id);
     if (item.foto) huerfanas.push(item.id);
     nuevo[op.lista] = nuevo[op.lista].filter(x => x.id !== item.id);
+  } else if (op.op === 'orden') {
+    // Reordena un grupo de elementos entre los mismos huecos que ya ocupaban
+    exigir(LISTAS.includes(op.lista), 'Lista desconocida.');
+    exigir(Array.isArray(op.ids) && op.ids.length >= 1 && op.ids.length <= MAX_ITEMS && op.ids.every(esId), 'Orden inválido.');
+    exigir(new Set(op.ids).size === op.ids.length, 'Orden inválido.');
+    const lista = nuevo[op.lista];
+    const porId = new Map(lista.map(x => [x.id, x]));
+    exigir(op.ids.every(id => porId.has(id)), 'Ese elemento ya no existe.');
+    const huecos = lista.map((x, i) => (op.ids.includes(x.id) ? i : -1)).filter(i => i >= 0);
+    huecos.forEach((hueco, k) => { lista[hueco] = porId.get(op.ids[k]); });
   } else if (op.op === 'limpiar') {
     exigir(op.lista === 'compras', 'Solo se limpia la lista de compras.');
     nuevo.compras = nuevo.compras.filter(x => !x.hecho);
