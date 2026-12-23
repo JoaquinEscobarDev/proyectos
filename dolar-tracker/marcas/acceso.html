@@ -9,26 +9,51 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #0d0f14; color: #e8eaf0;
+      background: radial-gradient(620px 320px at 50% -80px, rgba(0, 229, 255, .16), transparent) no-repeat, #0d0f14;
+      color: #e8eaf0;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem;
+      -webkit-font-smoothing: antialiased;
     }
-    main { width: 100%; max-width: 320px; }
+    main {
+      width: 100%; max-width: 340px; padding: 2rem 1.5rem 1.5rem; text-align: center;
+      background: linear-gradient(160deg, #1b2233, #151820 65%); border: 1px solid #313a54; border-radius: 22px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+    }
+    .candado {
+      width: 56px; height: 56px; margin: 0 auto 1rem; display: grid; place-items: center;
+      border-radius: 50%; background: rgba(0, 229, 255, .1); border: 1px solid rgba(0, 229, 255, .3);
+      box-shadow: 0 0 24px rgba(0, 229, 255, .2);
+    }
+    .candado svg { width: 26px; height: 26px; stroke: #00e5ff; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     h1 { font-family: 'Courier New', monospace; font-size: 2.2rem; letter-spacing: -1px; }
-    label { display: block; color: #9aa3b5; margin: .5rem 0 1.5rem; }
-    input, button { width: 100%; min-height: 52px; border-radius: 12px; font: inherit; }
+    label { display: block; color: #9aa3b5; margin: .4rem 0 1.4rem; }
+    input, button { width: 100%; min-height: 54px; border-radius: 14px; font: inherit; }
     input {
-      background: #151820; border: 1px solid #3a4159; color: #e8eaf0;
-      font-size: 1.4rem; letter-spacing: .3em; padding: 0 1rem;
+      background: #0d0f14; border: 1px solid #3a4159; color: #e8eaf0; text-align: center;
+      font-size: 1.4rem; letter-spacing: .3em; padding: 0 1rem; transition: border-color .2s, box-shadow .2s;
     }
-    button { background: #00e5ff; border: 0; color: #06262b; font-weight: 700; margin-top: .75rem; cursor: pointer; }
+    input:focus { outline: 0; border-color: #00e5ff; box-shadow: 0 0 0 3px rgba(0, 229, 255, .2); }
+    button {
+      background: linear-gradient(180deg, #33ecff, #00e5ff); border: 0; color: #06262b;
+      font-weight: 700; margin-top: .75rem; cursor: pointer; transition: filter .2s, transform .1s;
+    }
+    button:hover { filter: brightness(1.08); }
+    button:active { transform: scale(.985); }
     :focus-visible { outline: 2px solid #00e5ff; outline-offset: 2px; }
-    .error { color: #ff8a9b; margin-top: 1rem; }
-    a { display: inline-block; margin-top: 2rem; padding: .5rem 0; color: #9aa3b5; font-size: .9rem; }
+    .error {
+      color: #ff8a9b; margin-top: 1rem; padding: .65rem .8rem; border-radius: 12px; font-size: .92rem;
+      background: rgba(255, 100, 120, .1); border: 1px solid rgba(255, 100, 120, .25);
+    }
+    a { display: inline-block; margin-top: 1.4rem; padding: .5rem 0; color: #9aa3b5; font-size: .9rem; text-decoration: none; }
+    a:hover { color: #e8eaf0; }
   </style>
 </head>
 <body>
   <main>
+    <div class="candado" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    </div>
     <h1>Marcas</h1>
     <form method="POST" action="/marcas/acceso">
       <label for="clave">Escribe tu clave para entrar.</label>
