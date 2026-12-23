@@ -111,7 +111,7 @@ function resumirPeriodo(periodo, dias) {
   const conMarca = dias.filter(d => d.marca);
   const conAtraso = dias.filter(d => d.atraso !== null);
   const conSalida = dias.filter(d => d.difSalida !== null);
-  const salidasAntes = conSalida.filter(d => d.difSalida < 0);
+  const salidasTarde = conSalida.filter(d => d.difSalida > 0);
   return {
     ...periodo,
     diasMarcados: conMarca.length,
@@ -120,8 +120,9 @@ function resumirPeriodo(periodo, dias) {
     atrasoMayor: conAtraso.reduce((m, d) => Math.max(m, d.atraso), 0),
     diasSobreMargen: conAtraso.filter(d => d.supera).map(d => d.fecha),
     salidasCalculadas: conSalida.length,
-    salidasAntes: salidasAntes.length,
-    salidaMasTemprana: salidasAntes.reduce((m, d) => Math.max(m, -d.difSalida), 0)
+    salidasTarde: salidasTarde.length,
+    salidaMasTardia: salidasTarde.reduce((m, d) => Math.max(m, d.difSalida), 0),
+    salidasFaltantes: dias.filter(d => d.faltaSalida).length
   };
 }
 

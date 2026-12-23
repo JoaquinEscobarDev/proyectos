@@ -49,8 +49,8 @@ function estadoSalida(d) {
   if (d.faltaSalida) return ['mal', 'Falta la salida'];
   if (!d.marca?.salida) return null;
   if (d.difSalida === null) return ['neutro', 'Sin horario'];
-  if (d.difSalida === 0) return ['ok', 'A la hora'];
-  return d.difSalida < 0 ? ['aviso', `${-d.difSalida} min antes`] : ['neutro', `${d.difSalida} min después`];
+  // Salir a la hora o antes está bien: solo se avisa la salida tardía
+  return d.difSalida > 0 ? ['aviso', `${d.difSalida} min después`] : ['ok', 'A tiempo'];
 }
 
 const etiqueta = e => e && el('span', { clase: `estado ${e[0]}`, textContent: e[1] });
@@ -202,10 +202,11 @@ function pintarSalidas() {
     el('p', { clase: 'suave', textContent: 'Mismo período, aparte de la cuenta del bono' }),
     el('p', { clase: 'salidas', textContent:
       !p.salidasCalculadas ? 'Todavía no hay salidas para comparar con tu turno.'
-      : !p.salidasAntes ? 'No has salido antes de la hora.'
-      : `Saliste antes de la hora ${p.salidasAntes} de ${plural(p.salidasCalculadas, 'día', 'días')}. La vez que más, ${p.salidaMasTemprana} min antes.` })
+      : !p.salidasTarde ? 'Todas tus salidas fueron a tiempo.'
+      : `Marcaste la salida después de la hora ${p.salidasTarde} de ${plural(p.salidasCalculadas, 'día', 'días')}. La vez que más, ${p.salidaMasTardia} min.` }),
+    p.salidasFaltantes > 0 && el('p', { clase: 'salidas', textContent: `Te falta la marca de salida en ${plural(p.salidasFaltantes, 'día', 'días')}.` })
   ];
-  $('salidas').replaceChildren(...hijos);
+  $('salidas').replaceChildren(...hijos.filter(Boolean));
 }
 
 // ===== HISTORIAL =====
