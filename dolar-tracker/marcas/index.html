@@ -35,13 +35,6 @@
           <span><i class="p-mal"></i>Sobre el margen o falta marca</span>
           <span><i class="p-turno"></i>Turno pendiente</span>
         </p>
-        <h3 id="diaTitulo" class="dia-titulo"></h3>
-        <ol id="semana" class="semana"></ol>
-        <p class="leyenda" aria-hidden="true">
-          <span><i class="m-turno"></i>Turno</span>
-          <span><i class="m-trabajo"></i>Marcado</span>
-          <span><i class="m-atraso"></i>Atraso</span>
-        </p>
       </section>
 
       <section id="bono" aria-labelledby="bonoTitulo"></section>
@@ -54,6 +47,18 @@
       </section>
     </div>
   </main>
+  <dialog id="diaDialogo" class="dialogo" aria-labelledby="dialogoTitulo">
+    <div class="dialogo-in">
+      <div class="dialogo-cab">
+        <div>
+          <h2 id="dialogoTitulo"></h2>
+          <p id="dialogoSub" class="suave"></p>
+        </div>
+        <button id="dialogoCerrar" class="flecha" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="dialogoCuerpo"></div>
+    </div>
+  </dialog>
   <script src="/marcas/marcas.js"></script>
 </body>
 </html>

@@ -73,22 +73,26 @@ function pintarRevision() {
 }
 
 // ===== HOY =====
-function pintarHoy() {
-  const d = datos.dias.find(x => x.fecha === datos.hoy);
+// Recuadros de entrada y salida (los usa "Hoy" y el pop-up de cada día)
+function bloqueEntradaSalida(d) {
   const dato = (nombre, hora, e) => el('div', {},
     el('dt', { textContent: nombre }),
     el('dd', { clase: hora ? '' : 'vacio', textContent: hora || 'Sin registro' }),
     e && el('dd', { clase: 'detalle' }, etiqueta(e)));
+  return el('dl', { clase: 'datos' },
+    dato('Entrada', d.marca?.entrada, estadoEntrada(d)),
+    dato('Salida', d.marca?.salida, estadoSalida(d)));
+}
 
+function pintarHoy() {
+  const d = datos.dias.find(x => x.fecha === datos.hoy);
   const titulo = tituloDia(d, 'Falta tu horario');
   const hijos = [
     el('h2', { id: 'hoyTitulo', textContent: `Hoy, ${larga(d.fecha)}` }),
     el('p', { clase: 'turno', textContent: titulo })
   ];
   if (!d.libre || d.marca) {
-    hijos.push(el('dl', { clase: 'datos' },
-      dato('Entrada', d.marca?.entrada, estadoEntrada(d)),
-      dato('Salida', d.marca?.salida, estadoSalida(d))));
+    hijos.push(bloqueEntradaSalida(d));
   }
   if (d.turno?.nota && d.turno.nota !== titulo) hijos.push(el('p', { clase: 'nota', textContent: d.turno.nota }));
   if (datos.proximaDevolucion) {
@@ -124,27 +128,25 @@ function barra(d) {
   return b;
 }
 
-function filaDia(d, solo = false) {
-  const turno = horario(d.turno);
+// Contenido del pop-up de un día
+function detalleDia(d) {
   const titulo = tituloDia(d, 'Horario sin anotar');
-  const cuerpo = el('div', {},
-    el('div', { clase: 'linea' },
-      el('span', { clase: turno ? '' : 'suave', textContent: titulo }),
-      d.turno?.porConfirmar ? etiqueta(['aviso', 'Por confirmar']) : null));
-  if (turno || d.marca) cuerpo.append(barra(d));
-  for (const [nombre, hora, e] of [['Entrada', d.marca?.entrada, estadoEntrada(d)], ['Salida', d.marca?.salida, estadoSalida(d)]]) {
-    if (hora || e) {
-      cuerpo.append(el('p', { clase: 'linea marcada' },
-        el('span', { textContent: `${nombre} ${hora || 'sin marca'}` }), etiqueta(e)));
-    }
+  const hijos = [
+    el('p', { clase: `turno-dia${horario(d.turno) ? '' : ' suave'}` },
+      titulo, d.turno?.porConfirmar ? etiqueta(['aviso', 'Por confirmar']) : null)
+  ];
+  if (!d.libre || d.marca) hijos.push(bloqueEntradaSalida(d));
+  if (d.turno?.entrada || d.marca) {
+    hijos.push(barra(d), el('p', { clase: 'leyenda', ariaHidden: 'true' },
+      el('span', {}, el('i', { clase: 'm-turno' }), 'Turno'),
+      el('span', {}, el('i', { clase: 'm-trabajo' }), 'Marcado'),
+      el('span', {}, el('i', { clase: 'm-atraso' }), 'Atraso')));
   }
-  if (d.devolucion) cuerpo.append(el('p', { clase: 'nota', textContent: 'Día de devolución: sales 3 horas antes' }));
+  if (d.devolucion) hijos.push(el('p', { clase: 'nota', textContent: 'Día de devolución: sales 3 horas antes' }));
   for (const nota of [d.turno?.nota, d.marca?.nota]) {
-    if (nota && nota !== titulo) cuerpo.append(el('p', { clase: 'nota', textContent: nota }));
+    if (nota && nota !== titulo) hijos.push(el('p', { clase: 'nota', textContent: nota }));
   }
-  return el('li', { clase: `dia${d.fecha === datos.hoy ? ' es-hoy' : ''}${solo ? ' solo' : ''}` },
-    solo ? null : el('div', { clase: 'nombre' }, el('b', { textContent: Number(d.fecha.slice(8)) }), mayuscula(DIAS[diaSemana(d.fecha)].slice(0, 3))),
-    cuerpo);
+  return hijos;
 }
 
 // Estado de un día para el calendario: [clase del punto, texto para lectores de pantalla]
@@ -178,7 +180,7 @@ function pintarCalendario() {
       ariaLabel: `${larga(f)}, ${texto}`,
       ariaPressed: String(f === diaSel)
     }, el('b', { textContent: Number(f.slice(8)) }), el('i', { clase: punto ? `punto p-${punto}` : 'punto' }));
-    celda.addEventListener('click', () => { diaSel = f; pintarSemana(); });
+    celda.addEventListener('click', () => abrirDia(f));
     celdas.push(celda);
   }
   $('calendario').replaceChildren(...celdas);
@@ -193,12 +195,32 @@ function pintarSemana() {
   $('semanaRango').textContent = esActual ? 'Período del bono (el actual)' : 'Período del bono';
   pintarCalendario();
 
-  const d = datos.dias.find(x => x.fecha === diaSel);
-  $('diaTitulo').textContent = mayuscula(larga(diaSel)) + (d?.semana ? ` · semana ${d.semana} del ciclo` : '');
-  $('semana').replaceChildren(...(d ? [filaDia(d, true)] : []));
   $('anterior').disabled = periodoVista === 0;
   $('siguiente').disabled = periodoVista >= datos.periodos.length - 1;
 }
+
+// ===== POP-UP DEL DÍA =====
+const dialogo = $('diaDialogo');
+
+function pintarDialogo() {
+  const d = datos.dias.find(x => x.fecha === diaSel);
+  if (!d) return;
+  $('dialogoTitulo').textContent = mayuscula(larga(d.fecha));
+  $('dialogoSub').textContent = d.semana ? `Semana ${d.semana} del ciclo` : '';
+  $('dialogoCuerpo').replaceChildren(...detalleDia(d));
+}
+
+function abrirDia(fecha) {
+  diaSel = fecha;
+  pintarSemana();
+  pintarDialogo();
+  if (!dialogo.open) dialogo.showModal();
+}
+
+$('dialogoCerrar').addEventListener('click', () => dialogo.close());
+// El fondo oscuro cuenta como clic sobre el propio <dialog>
+dialogo.addEventListener('click', e => { if (e.target === dialogo) dialogo.close(); });
+dialogo.addEventListener('close', () => document.querySelector('.cal-celda.sel')?.focus());
 
 // ===== BONO =====
 function pintarBono() {
@@ -302,6 +324,7 @@ async function cargar() {
     pintarRevision();
     pintarHoy();
     pintarSemana();
+    if (dialogo.open) pintarDialogo();
     pintarBono();
     pintarSalidas();
     pintarHistorial();
