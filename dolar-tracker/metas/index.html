@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nuestras metas</title>
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#12080d" />
+  <link rel="stylesheet" href="/metas/metas.css?v=2" />
+</head>
+<body>
+  <main>
+    <header class="cabecera">
+      <div>
+        <h1>Nuestras metas</h1>
+        <p id="resumen" class="suave" role="status">Cargando…</p>
+      </div>
+      <form method="POST" action="/metas/salir"><button class="enlace" type="submit">Salir</button></form>
+    </header>
+    <div class="progreso" aria-hidden="true"><i id="progreso"></i></div>
+
+    <div class="tabs" role="tablist" aria-label="Secciones">
+      <button type="button" role="tab" data-tab="metas"><span class="emoji">🎯 </span>Metas <b id="cuenta-metas"></b></button>
+      <button type="button" role="tab" data-tab="pendientes"><span class="emoji">✅ </span>Por hacer <b id="cuenta-pendientes"></b></button>
+      <button type="button" role="tab" data-tab="compras"><span class="emoji">🛒 </span>Compras <b id="cuenta-compras"></b></button>
+    </div>
+
+    <section id="agregar"></section>
+    <section id="lista" aria-live="polite"></section>
+  </main>
+
+  <dialog id="editor" class="dialogo" aria-labelledby="editorTitulo">
+    <div class="dialogo-in">
+      <div class="dialogo-cab">
+        <h2 id="editorTitulo"></h2>
+        <button id="editorCerrar" class="redondo" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="editorCuerpo"></div>
+    </div>
+  </dialog>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+  <script src="/metas/metas.js?v=1"></script>
+</body>
+</html>

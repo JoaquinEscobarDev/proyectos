@@ -76,6 +76,8 @@ Abre [http://localhost:3000](http://localhost:3000)
 | `UMBRAL_CAMBIO` | Cambio en CLP que dispara una notificación push (default: 3) | No |
 | `MARCAS_CLAVE` / `MARCAS_TOKEN` | Clave de entrada a `/marcas` y token para enviarle datos (sin ambas, la sección queda desactivada) | Para `/marcas` |
 | `MARCAS_DATA_DIR` | Carpeta de datos de `/marcas` (default: `~/.proyectos-fun`) | No |
+| `METAS_CLAVE` | Clave de entrada a `/metas` (sin ella, la sección queda desactivada) | Para `/metas` |
+| `METAS_DATA_DIR` | Carpeta de datos y fotos de `/metas` (default: `~/.proyectos-fun/metas`) | No |
 | `PORT` | Puerto del servidor (Hostinger lo asigna automáticamente) | No |
 
 > La fuente de datos ([mindicador.cl](https://mindicador.cl)) es gratuita y **no requiere API key**.
@@ -98,10 +100,12 @@ dolar-tracker/
 │   ├── fetchDolar.js       # Consume mindicador.cl (Banco Central)
 │   ├── analisis.js         # Motor técnico (7 indicadores)
 │   ├── marcas.js           # Datos y cálculos de turnos y marcas
+│   ├── metas.js            # Metas, pendientes y compras: datos y fotos
 │   └── push.js             # Notificaciones push (web-push / VAPID)
 ├── routes/
 │   ├── api.js              # GET /api/dolar, /api/stream (SSE), /api/senales
-│   └── marcas.js           # /marcas: acceso con clave y API de turnos y marcas
+│   ├── marcas.js           # /marcas: acceso con clave y API de turnos y marcas
+│   └── metas.js            # /metas: acceso con clave y API de metas, pendientes y compras
 └── public/
     ├── index.html
     ├── style.css           # Tema oscuro/claro, mobile-first

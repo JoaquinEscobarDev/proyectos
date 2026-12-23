@@ -14,6 +14,7 @@ const { analizar } = require('./services/analisis');
 const { enviarPush } = require('./services/push');
 const apiRouter = require('./routes/api');
 const marcasRouter = require('./routes/marcas');
+const metasRouter = require('./routes/metas');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -149,6 +150,9 @@ app.use('/acciogen', (req, res, next) => {
 
 // ===== MARCAS — turnos y marcas, con clave validada en el servidor =====
 app.use('/marcas', marcasRouter);
+
+// ===== METAS — metas, pendientes y compras de a dos, con clave validada en el servidor =====
+app.use('/metas', metasRouter);
 
 // ===== RUTAS ESTÁTICAS: portada en / y tracker en /dolar =====
 app.use('/dolar', express.static(path.join(__dirname, 'public')));
