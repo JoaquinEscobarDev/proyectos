@@ -259,19 +259,30 @@ function pintarBono() {
   $('bono').replaceChildren(...hijos);
 }
 
-// ===== SALIDAS =====
+// ===== TIEMPO SOBRE TU HORA =====
+const duracion = m => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`);
+
 function pintarSalidas() {
   const p = datos.periodos.find(x => x.desde <= datos.hoy && datos.hoy <= x.hasta);
+  const total = datos.periodos.reduce((t, x) => t + x.minSobreHora, 0);
   const hijos = [
-    el('h2', { id: 'salidasTitulo', textContent: 'Salidas' }),
-    el('p', { clase: 'suave', textContent: 'Mismo período, aparte de la cuenta del bono' }),
-    el('p', { clase: 'salidas', textContent:
-      !p.salidasCalculadas ? 'Todavía no hay salidas para comparar con tu turno.'
-      : !p.salidasTarde ? 'Todas tus salidas fueron a tiempo.'
-      : `Marcaste la salida después de la hora ${p.salidasTarde} de ${plural(p.salidasCalculadas, 'día', 'días')}. La vez que más, ${p.salidaMasTardia} min.` }),
-    p.salidasFaltantes > 0 && el('p', { clase: 'salidas', textContent: `Te falta la marca de salida en ${plural(p.salidasFaltantes, 'día', 'días')}.` })
+    el('h2', { id: 'salidasTitulo', textContent: 'Tiempo sobre tu hora' }),
+    el('p', { clase: 'suave', textContent: `Lo que marcaste después de la hora de salida de tu turno. Período del ${corta(p.desde)} al ${corta(p.hasta)}` }),
+    el('div', { clase: 'extra-cifra' },
+      el('b', { textContent: p.minSobreHora ? duracion(p.minSobreHora) : '0 min' }),
+      el('span', { textContent: !p.salidasCalculadas ? 'Todavía no hay salidas para comparar con tu turno'
+        : p.salidasTarde ? `en ${plural(p.salidasTarde, 'día', 'días')} de ${p.salidasCalculadas} con salida marcada`
+        : 'Todas tus salidas fueron a tiempo' }))
   ];
-  $('salidas').replaceChildren(...hijos.filter(Boolean));
+  for (const f of p.diasSobreHora) {
+    const d = datos.dias.find(x => x.fecha === f);
+    hijos.push(el('p', { clase: 'linea pasado' },
+      el('span', { textContent: mayuscula(larga(f)) }),
+      el('span', { clase: 'estado aviso', textContent: `+${duracion(d.difSalida)}` })));
+  }
+  if (p.salidasFaltantes > 0) hijos.push(el('p', { clase: 'salidas', textContent: `Te falta la marca de salida en ${plural(p.salidasFaltantes, 'día', 'días')}; esos días no se suman.` }));
+  if (total > p.minSobreHora) hijos.push(el('p', { clase: 'nota', textContent: `Acumulado de todos los períodos: ${duracion(total)}.` }));
+  $('salidas').replaceChildren(...hijos);
 }
 
 // ===== HISTORIAL =====

@@ -98,6 +98,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .nota { color: var(--texto2); font-size: .88rem; }
 .marcada { font-size: .92rem; margin-top: .15rem; }
 .salidas { margin-top: .6rem; }
+.extra-cifra { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .7rem; margin: .7rem 0 .4rem; }
+.extra-cifra b { font-size: 2.1rem; line-height: 1.1; letter-spacing: -.5px; color: #ffc14d; font-variant-numeric: tabular-nums; }
+#salidas .nota { margin-top: .8rem; }
+.extra-cifra span { color: var(--texto2, #9aa3b5); font-size: .9rem; }
 .leyenda { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; color: var(--texto2); font-size: .8rem; margin-top: .75rem; padding-top: .8rem; border-top: 1px solid var(--borde); }
 .leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .4rem; }
 .m-turno { background: var(--turno); } .m-trabajo { background: var(--cyan); } .m-atraso { background: var(--aviso); }

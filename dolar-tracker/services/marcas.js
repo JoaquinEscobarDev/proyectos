@@ -122,6 +122,8 @@ function resumirPeriodo(periodo, dias) {
     salidasCalculadas: conSalida.length,
     salidasTarde: salidasTarde.length,
     salidaMasTardia: salidasTarde.reduce((m, d) => Math.max(m, d.difSalida), 0),
+    minSobreHora: salidasTarde.reduce((t, d) => t + d.difSalida, 0),
+    diasSobreHora: salidasTarde.map(d => d.fecha),
     salidasFaltantes: dias.filter(d => d.faltaSalida).length
   };
 }
