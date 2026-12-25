@@ -137,6 +137,31 @@ app.post('/cartas/acceso', accesoLimiter, (req, res) => {
   servirGate(res, true);
 });
 
+// ===== CARTA 4 — no sale del servidor hasta la hora (cuenta el reloj del servidor) =====
+// El texto vive en privado/ (no se sirve) y las fotos c4_* se bloquean mientras tanto.
+const CARTA4_FALLBACK = '2026-12-25T00:00:00-03:00'; // medianoche en Chile
+const CARTA4_ABRE = (() => {
+  const d = new Date(process.env.CARTA4_ABRE || CARTA4_FALLBACK);
+  return Number.isNaN(d.getTime()) ? new Date(CARTA4_FALLBACK) : d;
+})();
+const carta4Abierta = () => Date.now() >= CARTA4_ABRE.getTime();
+
+app.get('/cartas/carta4/estado', (req, res) => {
+  if (!tieneAcceso(req)) return res.status(401).json({ error: 'Sin acceso.' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ abierta: carta4Abierta(), abre: CARTA4_ABRE.getTime(), ahora: Date.now() });
+});
+app.get('/cartas/carta4/contenido', (req, res) => {
+  if (!tieneAcceso(req)) return res.status(401).json({ error: 'Sin acceso.' });
+  res.set('Cache-Control', 'no-store');
+  if (!carta4Abierta()) return res.status(403).json({ error: 'Todavía no es la hora.' });
+  res.type('html').send(fs.readFileSync(path.join(__dirname, 'privado', 'carta4.html'), 'utf-8'));
+});
+app.use('/cartas/fotos', (req, res, next) => {
+  if (/^\/c4_/.test(req.path) && !carta4Abierta()) return res.status(404).end();
+  next();
+});
+
 app.use('/cartas', (req, res, next) => {
   if (tieneAcceso(req)) return next();
   servirGate(res);

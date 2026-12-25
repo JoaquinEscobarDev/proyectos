@@ -298,11 +298,11 @@ function crearGaleria3() {
 document.querySelectorAll('.carta-toggle').forEach(btn => {
   btn.addEventListener('click', () => {
     const carta = btn.closest('.carta');
+    if (carta.id === 'carta4') return clicCarta4(carta);
     const abierta = carta.classList.toggle('abierta');
     if (abierta) {
       if (carta.id === 'carta1') crearRamo();
       if (carta.id === 'carta3') crearGaleria3();
-      if (carta.id === 'carta4') crearCarta4();
       if (carta.id === 'carta2') { florecer(); crearGaleria(); ajustarAlturaLibro(false); }
       setTimeout(() => carta.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     }
@@ -311,24 +311,8 @@ document.querySelectorAll('.carta-toggle').forEach(btn => {
 
 // ===== CARTA 4 — CUMPLEAÑOS =====
 const MOVIMIENTO = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const GALERIAS4 = [
-  [ // contigo hasta lo más tonto
-    [1, 'tú y el olor a ajo 😂'], [19, 'esa carita que me derrite 🥹'], [6, '«no me saques fotos» 🙈'],
-    [8, 'sushi, y tú, que eres mejor 🍣'], [2, 'ramen y esa sonrisa 🌸'], [3, 'caminando hacia mí 💕'],
-  ],
-  [ // lo que hemos andado
-    [12, 'el acuario, y yo mirándote a ti 🐢'], [13, 'tu perfil azul, mi favorito 💙'], [15, 'toda la ciudad a nuestros pies ✨'],
-    [10, 'luces de neón, nada brilla como tú 💜'], [11, 'mejilla con mejilla 🫶'], [18, 'flores y tu mirada 🌻'],
-  ],
-  [ // mi lugar favorito
-    [20, 'mi lugar favorito: abrazado a ti 🤍'], [14, 'tú, yo y el espejo 🪞'], [5, 'hasta en el ascensor, contigo 🫂'],
-    [7, 'rosas y ese pucherito 🌹'], [16, 'nuestras manos, y nuestros anillos 🤝'], [17, 'durmiendo a mi lado 😴'],
-    [9, 'incluso cansada, preciosa 🎧'], [4, 'mi valiente 💪'],
-  ],
-];
-
 function crearGaleria4(cont) {
-  const datos = GALERIAS4[Number(cont.dataset.g)];
+  const datos = JSON.parse(cont.dataset.fotos);
   const caja = cont.querySelector('.g4-fotos'), cap = cont.querySelector('.g4-cap'), dots = cont.querySelector('.g4-dots');
   let actual = 0, timer = null;
   const imgs = datos.map(([n, texto], i) => {
@@ -457,3 +441,116 @@ function crearCarta4() {
   }
   setTimeout(() => { lluvia(3500); confeti(innerWidth / 2, innerHeight * .7, 90); }, 500);
 }
+
+// ===== CARTA 4 — CADENA Y CANDADO DE CORAZÓN (la hora la decide el servidor) =====
+const NS = 'http://www.w3.org/2000/svg';
+const c4 = { abre: 0, desfase: 0, timer: null, bloqueada: false, cargando: false };
+
+function dibujarCandado() {
+  const svg = document.getElementById('c4CandadoSvg');
+  if (svg.childElementCount) return;
+  const e = (tag, attrs, padre = svg) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); padre.appendChild(n); return n; };
+  const defs = e('defs', {});
+  const g1 = e('linearGradient', { id: 'gOro', x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+  [['0', '#fff1c9'], ['.5', '#c9a35a'], ['1', '#8a6a2c']].forEach(([o, c]) => e('stop', { offset: o, 'stop-color': c }, g1));
+  const g2 = e('linearGradient', { id: 'gCor', x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  [['0', '#ff8fb1'], ['1', '#b8365f']].forEach(([o, c]) => e('stop', { offset: o, 'stop-color': c }, g2));
+  // dos cadenas cruzadas
+  [[-30, 10, 330, 125, 'cad-a'], [630, 20, 270, 125, 'cad-b'], [-30, 215, 330, 118, 'cad-c'], [630, 212, 270, 118, 'cad-d']].forEach(([x1, y1, x2, y2, cls]) => {
+    const cad = e('g', { class: 'cadena ' + cls });
+    const largo = Math.hypot(x2 - x1, y2 - y1), n = Math.round(largo / 17);
+    const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+    for (let i = 0; i <= n; i++) {
+      const x = x1 + (x2 - x1) * i / n, y = y1 + (y2 - y1) * i / n;
+      const l = e('g', { transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})` }, cad);
+      if (i % 2) e('rect', { x: -7, y: -5, width: 14, height: 10, rx: 5, fill: '#6b4f1e', stroke: '#c9a35a', 'stroke-width': 1.5 }, l);
+      else e('rect', { x: -11, y: -7, width: 22, height: 14, rx: 7, fill: 'none', stroke: 'url(#gOro)', 'stroke-width': 4 }, l);
+    }
+  });
+  // candado: grillete + corazón
+  const cand = e('g', { class: 'candado', transform: 'translate(300 120)' });
+  const gr = e('g', { class: 'grillete' }, cand);
+  e('path', { d: 'M-20 -10 V-34 a20 20 0 0 1 40 0 V-10', fill: 'none', stroke: 'url(#gOro)', 'stroke-width': 8, 'stroke-linecap': 'round' }, gr);
+  const cuerpo = e('g', { class: 'cuerpo-candado' }, cand);
+  e('path', { d: 'M0 46 C-40 18, -58 -6, -42 -24 C-28 -38, -6 -32, 0 -14 C6 -32, 28 -38, 42 -24 C58 -6, 40 18, 0 46 Z', fill: 'url(#gCor)', stroke: 'url(#gOro)', 'stroke-width': 4 }, cuerpo);
+  e('path', { d: 'M-30 -20 C-22 -28, -12 -26, -10 -18', fill: 'none', stroke: 'rgba(255,255,255,.55)', 'stroke-width': 3, 'stroke-linecap': 'round' }, cuerpo);
+  e('circle', { cx: 0, cy: 4, r: 6, fill: '#3a0a1b' }, cuerpo);
+  e('rect', { x: -2.5, y: 6, width: 5, height: 13, rx: 2, fill: '#3a0a1b' }, cuerpo);
+}
+
+function formatoCuenta(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  const dos = n => String(n).padStart(2, '0');
+  return (d ? d + ' d ' : '') + dos(h) + ':' + dos(m) + ':' + dos(x);
+}
+
+function ponerCandado() {
+  const carta = document.getElementById('carta4');
+  dibujarCandado();
+  c4.bloqueada = true;
+  carta.classList.add('bloqueada');
+  carta.classList.remove('desbloqueada');
+  document.getElementById('c4Candado').hidden = false;
+  const cuenta = document.getElementById('c4Cuenta'), abrir = carta.querySelector('.carta-abrir');
+  cuenta.hidden = false; abrir.textContent = 'cerrada con candado 💗';
+  clearInterval(c4.timer);
+  const pulso = () => {
+    const falta = c4.abre - (Date.now() + c4.desfase);
+    if (falta <= 0) { clearInterval(c4.timer); return desbloquear(); }
+    cuenta.textContent = '🔒 se abre en ' + formatoCuenta(falta);
+  };
+  pulso(); c4.timer = setInterval(pulso, 1000);
+}
+
+function desbloquear() {
+  const carta = document.getElementById('carta4');
+  c4.bloqueada = false;
+  document.getElementById('c4Cuenta').textContent = '💖 ¡ya es la hora!';
+  carta.classList.add('desbloqueada');
+  confeti(innerWidth / 2, innerHeight * .6, 80);
+  setTimeout(() => {
+    carta.classList.remove('bloqueada', 'desbloqueada');
+    document.getElementById('c4Candado').hidden = true;
+    document.getElementById('c4Cuenta').hidden = true;
+    carta.querySelector('.carta-abrir').textContent = 'tocar para abrir';
+  }, 2600);
+}
+
+async function estadoCarta4() {
+  try {
+    const r = await fetch('/cartas/carta4/estado', { cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) return null;
+    const d = await r.json();
+    c4.abre = d.abre; c4.desfase = d.ahora - Date.now();
+    return d;
+  } catch { return null; }
+}
+
+async function clicCarta4(carta) {
+  if (carta.classList.contains('abierta')) { carta.classList.remove('abierta'); return; }
+  if (c4.cargando) return;
+  c4.cargando = true;
+  try {
+    const d = await estadoCarta4();
+    if (d && !d.abierta) {
+      if (!c4.bloqueada) ponerCandado();
+      carta.classList.remove('sacudir'); void carta.offsetWidth; carta.classList.add('sacudir');
+      if (navigator.vibrate) navigator.vibrate(60);
+      return;
+    }
+    const cont = document.getElementById('c4Contenido');
+    if (!cont.childElementCount) {
+      const r = await fetch('/cartas/carta4/contenido', { cache: 'no-store', credentials: 'same-origin' });
+      if (!r.ok) return;
+      cont.innerHTML = await r.text();
+    }
+    carta.classList.add('abierta');
+    crearCarta4();
+    setTimeout(() => carta.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+  } finally { c4.cargando = false; }
+}
+
+// Al cargar la página: si todavía no es la hora, la carta ya aparece encadenada
+document.getElementById('sobreOverlay').addEventListener('click', () => {
+  estadoCarta4().then(d => { if (d && !d.abierta) ponerCandado(); });
+}, { once: true });

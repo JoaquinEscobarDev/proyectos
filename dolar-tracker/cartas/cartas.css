@@ -481,3 +481,29 @@ footer a:hover { color: var(--rosa); }
   .c4-corazon-relleno { opacity: .92; }
   .c4-corazon.vis .c4-corazon-trazo, .c4-corazon.vis .c4-corazon-relleno { animation: none; }
 }
+
+/* ===== Carta 4: cadena y candado de corazón ===== */
+#carta4 { position: relative; }
+.c4-cuenta { color: var(--dorado); font-family: 'Courier New', monospace; font-size: .95rem; margin-top: .15rem; }
+.c4-candado { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: rgba(18, 8, 13, .55); backdrop-filter: blur(1.5px); display: grid; place-items: center; transition: opacity .9s ease .5s; }
+.c4-candado[hidden] { display: none; }
+.c4-candado svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .6)); }
+#carta4.bloqueada .carta-toggle { min-height: 190px; justify-content: flex-start; }
+#carta4.bloqueada .carta-toggle > span, #carta4.bloqueada .carta-toggle > h2 { position: relative; z-index: 4; }
+#carta4.bloqueada .carta-toggle .c4-cuenta { margin-top: 5.3rem; background: rgba(18, 8, 13, .82); padding: .3rem .8rem; border-radius: 999px; }
+#carta4.bloqueada .carta-toggle .carta-abrir { display: none; }
+.candado { animation: cuelga 3.2s ease-in-out infinite; transform-box: view-box; }
+.candado .cuerpo-candado { animation: latidoCand 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes latidoCand { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.07); } 40% { transform: scale(1); } 60% { transform: scale(1.04); } }
+@keyframes cuelga { 0%, 100% { translate: 0 0; } 50% { translate: 0 3px; } }
+.grillete { transition: transform .9s cubic-bezier(.34, 1.4, .5, 1); transform-box: fill-box; transform-origin: 100% 100%; }
+#carta4.desbloqueada .grillete { transform: translate(12px, -16px) rotate(32deg); }
+#carta4.desbloqueada .c4-candado { opacity: 0; }
+#carta4.desbloqueada .candado { animation: cae 1.5s ease-in 1s forwards; }
+#carta4.desbloqueada .cadena { animation: cadenaCae 1.6s ease-in 1s forwards; }
+@keyframes cae { to { translate: 0 260px; rotate: 25deg; } }
+@keyframes cadenaCae { to { translate: 0 260px; opacity: 0; } }
+#carta4.sacudir { animation: sacude .5s ease; }
+@keyframes sacude { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .candado, .candado .cuerpo-candado, #carta4.sacudir { animation: none; } }
+#carta4.bloqueada .carta-toggle > h2 { text-shadow: 0 2px 6px #000, 0 0 14px #000; }
