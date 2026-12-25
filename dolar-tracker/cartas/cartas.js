@@ -302,8 +302,158 @@ document.querySelectorAll('.carta-toggle').forEach(btn => {
     if (abierta) {
       if (carta.id === 'carta1') crearRamo();
       if (carta.id === 'carta3') crearGaleria3();
+      if (carta.id === 'carta4') crearCarta4();
       if (carta.id === 'carta2') { florecer(); crearGaleria(); ajustarAlturaLibro(false); }
       setTimeout(() => carta.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
     }
   });
 });
+
+// ===== CARTA 4 — CUMPLEAÑOS =====
+const MOVIMIENTO = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GALERIAS4 = [
+  [ // contigo hasta lo más tonto
+    [1, 'tú y el olor a ajo 😂'], [19, 'esa carita que me derrite 🥹'], [6, '«no me saques fotos» 🙈'],
+    [8, 'sushi, y tú, que eres mejor 🍣'], [2, 'ramen y esa sonrisa 🌸'], [3, 'caminando hacia mí 💕'],
+  ],
+  [ // lo que hemos andado
+    [12, 'el acuario, y yo mirándote a ti 🐢'], [13, 'tu perfil azul, mi favorito 💙'], [15, 'toda la ciudad a nuestros pies ✨'],
+    [10, 'luces de neón, nada brilla como tú 💜'], [11, 'mejilla con mejilla 🫶'], [18, 'flores y tu mirada 🌻'],
+  ],
+  [ // mi lugar favorito
+    [20, 'mi lugar favorito: abrazado a ti 🤍'], [14, 'tú, yo y el espejo 🪞'], [5, 'hasta en el ascensor, contigo 🫂'],
+    [7, 'rosas y ese pucherito 🌹'], [16, 'nuestras manos, y nuestros anillos 🤝'], [17, 'durmiendo a mi lado 😴'],
+    [9, 'incluso cansada, preciosa 🎧'], [4, 'mi valiente 💪'],
+  ],
+];
+
+function crearGaleria4(cont) {
+  const datos = GALERIAS4[Number(cont.dataset.g)];
+  const caja = cont.querySelector('.g4-fotos'), cap = cont.querySelector('.g4-cap'), dots = cont.querySelector('.g4-dots');
+  let actual = 0, timer = null;
+  const imgs = datos.map(([n, texto], i) => {
+    const img = document.createElement('img');
+    img.alt = texto; img.decoding = 'async';
+    img.dataset.src = `/cartas/fotos/c4_${String(n).padStart(2, '0')}.jpg`;
+    caja.appendChild(img);
+    const d = document.createElement('span');
+    d.addEventListener('click', () => { ir(i); reiniciar(); });
+    dots.appendChild(d);
+    return img;
+  });
+  const cargar = i => { const im = imgs[i % imgs.length]; if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src; } };
+  function ir(n) {
+    actual = (n + datos.length) % datos.length;
+    cargar(actual); cargar(actual + 1);
+    imgs.forEach((im, i) => im.classList.toggle('activa', i === actual));
+    [...dots.children].forEach((d, i) => d.classList.toggle('activo', i === actual));
+    cap.textContent = datos[actual][1];
+  }
+  const reiniciar = () => { clearInterval(timer); timer = setInterval(() => ir(actual + 1), 5200); };
+  caja.addEventListener('click', () => { ir(actual + 1); reiniciar(); });
+  ir(0);
+  // Solo avanza mientras se ve en pantalla
+  new IntersectionObserver(([e]) => { clearInterval(timer); if (e.isIntersecting) reiniciar(); }, { threshold: .25 }).observe(cont);
+}
+
+// --- Confeti y fuegos artificiales ---
+const lienzo = document.getElementById('confeti');
+const cx = lienzo.getContext('2d');
+let parts = [], animando = false;
+const PALETA = ['#ff6d9d', '#ffd166', '#c77dff', '#ff5470', '#7bdff2', '#ffd9a0', '#ffffff'];
+
+function ajustarLienzo() {
+  const r = Math.min(window.devicePixelRatio || 1, 2);
+  lienzo.width = innerWidth * r; lienzo.height = innerHeight * r;
+  cx.setTransform(r, 0, 0, r, 0, 0);
+}
+addEventListener('resize', ajustarLienzo); ajustarLienzo();
+
+function confeti(x, y, n, fuerza = 1) {
+  if (!MOVIMIENTO) return;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 2.4;
+    const v = (4 + Math.random() * 9) * fuerza;
+    parts.push({ t: 'c', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, vr: (Math.random() - .5) * .4,
+      w: 5 + Math.random() * 6, h: 3 + Math.random() * 4, col: PALETA[(Math.random() * PALETA.length) | 0], vida: 1 });
+  }
+  animar();
+}
+function lluvia(ms) {
+  if (!MOVIMIENTO) return;
+  const fin = Date.now() + ms;
+  const paso = () => {
+    for (let i = 0; i < 3; i++) parts.push({ t: 'c', x: Math.random() * innerWidth, y: -10, vx: (Math.random() - .5) * 2, vy: 1.5 + Math.random() * 2.5,
+      r: Math.random() * 6, vr: (Math.random() - .5) * .3, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, col: PALETA[(Math.random() * PALETA.length) | 0], vida: 1, flota: true });
+    animar();
+    if (Date.now() < fin) setTimeout(paso, 60);
+  };
+  paso();
+}
+function fuego(x, y) {
+  if (!MOVIMIENTO) return;
+  const col = PALETA[(Math.random() * 6) | 0];
+  for (let i = 0; i < 46; i++) {
+    const a = (Math.PI * 2 * i) / 46, v = 2 + Math.random() * 4.5;
+    parts.push({ t: 'f', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, col, vida: 1 });
+  }
+  animar();
+}
+function animar() {
+  if (animando) return;
+  animando = true;
+  const cuadro = () => {
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(p => p.vida > 0 && p.y < innerHeight + 30);
+    for (const p of parts) {
+      p.x += p.vx; p.y += p.vy;
+      if (p.t === 'c') {
+        p.vy += p.flota ? .02 : .22; p.vx *= .985; p.r += p.vr;
+        if (!p.flota) p.vida -= .0035;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r); cx.fillStyle = p.col; cx.globalAlpha = Math.min(1, p.vida * 2);
+        cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
+      } else {
+        p.vy += .05; p.vx *= .985; p.vy *= .985; p.vida -= .016;
+        cx.globalAlpha = Math.max(0, p.vida); cx.fillStyle = p.col; cx.shadowColor = p.col; cx.shadowBlur = 8;
+        cx.beginPath(); cx.arc(p.x, p.y, 2.2, 0, 7); cx.fill(); cx.shadowBlur = 0;
+      }
+    }
+    cx.globalAlpha = 1;
+    if (parts.length) requestAnimationFrame(cuadro);
+    else { animando = false; cx.clearRect(0, 0, innerWidth, innerHeight); }
+  };
+  requestAnimationFrame(cuadro);
+}
+
+// --- Velas ---
+function configurarVelas() {
+  const btn = document.getElementById('btnDeseo'), pastel = document.querySelector('.pastel'), msg = document.getElementById('deseoMsg');
+  btn.addEventListener('click', () => {
+    const apagadas = pastel.classList.toggle('apagadas');
+    if (!apagadas) { btn.textContent = '🎂 pide un deseo y sopla las velas'; msg.innerHTML = '&nbsp;'; return; }
+    btn.textContent = '🕯️ volver a encenderlas';
+    msg.textContent = 'Que todos tus deseos se cumplan, mi amor 💫';
+    const r = pastel.getBoundingClientRect();
+    confeti(r.left + r.width / 2, r.top + r.height * .3, 140, 1.15);
+    [0, 350, 700, 1050, 1400].forEach((ms, i) =>
+      setTimeout(() => fuego(innerWidth * (.15 + Math.random() * .7), innerHeight * (.12 + Math.random() * .3)), ms));
+    setTimeout(() => confeti(innerWidth * .1, innerHeight, 70), 500);
+    setTimeout(() => confeti(innerWidth * .9, innerHeight, 70), 700);
+  });
+}
+
+// --- Entrada de la carta ---
+let carta4Lista = false;
+function crearCarta4() {
+  const carta = document.getElementById('carta4');
+  if (!carta4Lista) {
+    carta4Lista = true;
+    carta.querySelectorAll('.g4').forEach(crearGaleria4);
+    configurarVelas();
+    const aparecer = new IntersectionObserver(es => es.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('vis'); aparecer.unobserve(e.target); }
+    }), { threshold: .2 });
+    carta.querySelectorAll('.carta-texto > *, .c4-corazon').forEach(n => aparecer.observe(n));
+  }
+  setTimeout(() => { lluvia(3500); confeti(innerWidth / 2, innerHeight * .7, 90); }, 500);
+}
